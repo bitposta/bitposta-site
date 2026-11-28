@@ -485,16 +485,12 @@ def create_app(config=None):
                 rate = snapshot['fee_rate'] if speed == 'economy' else snapshot.get('fee_rates', {}).get(speed)
                 try:
                     quote_options[speed] = {
-                        variant: quote_table(**raw_rates, fee_rate=rate, include_tag=tag_on,
-                                             in_person=hand, has_wallet=wallet)
-                        for variant, tag_on, hand, wallet in (
-                            ('no_tag', False, False, False), ('with_tag', True, False, False),
-                            ('no_tag_in_person', False, True, False),
-                            ('with_tag_in_person', True, True, False),
-                            ('no_tag_wallet', False, False, True),
-                            ('with_tag_wallet', True, False, True),
-                            ('no_tag_in_person_wallet', False, True, True),
-                            ('with_tag_in_person_wallet', True, True, True),
+                        variant: quote_table(**raw_rates, fee_rate=rate, by_post=posted,
+                                             has_wallet=wallet)
+                        for variant, posted, wallet in (
+                            ('no_post', False, False), ('with_post', True, False),
+                            ('no_post_wallet', False, True),
+                            ('with_post_wallet', True, True),
                         )
                     }
                 except ValueError:

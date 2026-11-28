@@ -58,17 +58,16 @@ def raw_asset(btc_text, principal):
 
 def quote(pricing, case):
     inputs = case["inputs"]
-    include_tag = bool(inputs.get("include_tag", False))
-    in_person = bool(inputs.get("in_person", False))
+    by_post = bool(inputs.get("by_post", False))
     has_wallet = bool(inputs.get("has_wallet", False))
     if case["mode"] == "principal":
         return pricing.quote_for_principal(
             inputs["btc_toman"], inputs["usdt_toman"], inputs["fee_rate"],
-            inputs["principal_sats"], include_tag=include_tag, in_person=in_person,
+            inputs["principal_sats"], by_post=by_post,
             has_wallet=has_wallet)
     return pricing.quote_for_budget(
         inputs["btc_toman"], inputs["usdt_toman"], inputs["fee_rate"],
-        inputs["budget_toman"], include_tag=include_tag, in_person=in_person,
+        inputs["budget_toman"], by_post=by_post,
         has_wallet=has_wallet)
 
 
@@ -96,8 +95,7 @@ def refresh(pricing, fixture):
                 pricing.quote_for_principal(
                     case["inputs"]["btc_toman"], case["inputs"]["usdt_toman"],
                     case["inputs"]["fee_rate"], row["principal_sats"] + 1,
-                    include_tag=bool(case["inputs"].get("include_tag", False)),
-                    in_person=bool(case["inputs"].get("in_person", False)),
+                    by_post=bool(case["inputs"].get("by_post", False)),
                     has_wallet=bool(case["inputs"].get("has_wallet", False)))["total_toman"])
         cases.append(updated)
     return {**fixture, "cases": cases}

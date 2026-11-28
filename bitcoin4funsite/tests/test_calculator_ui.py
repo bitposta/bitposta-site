@@ -13,26 +13,20 @@ from test_ui_contract import Document
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Every tag / hand-delivery / wallet combination the server prices. The page
-# validates all eight, so a payload that carries only four is rejected outright.
-VARIANTS = (("no_tag", False, False, False), ("with_tag", True, False, False),
-            ("no_tag_in_person", False, True, False), ("with_tag_in_person", True, True, False),
-            ("no_tag_wallet", False, False, True), ("with_tag_wallet", True, False, True),
-            ("no_tag_in_person_wallet", False, True, True),
-            ("with_tag_in_person_wallet", True, True, True))
-# A wallet-only order prints no card, so the tag checkbox is disabled and the two
-# tag-plus-wallet keys stay in the payload without being reachable from the page.
-REACHABLE_VARIANTS = tuple(v for v in VARIANTS if not (v[1] and v[3]))
+# Every post / wallet combination the server prices. The page validates all
+# four, so a payload that carries fewer is rejected outright.
+VARIANTS = (("no_post", False, False), ("with_post", True, False),
+            ("no_post_wallet", False, True), ("with_post_wallet", True, True))
 
 
 def priced_options(inputs, fee):
-    """Build the eight priced variants the way /api/market does."""
+    """Build the four priced variants the way /api/market does."""
     import sys
     sys.path.insert(0, str(ROOT))
     from pricing import quote_table
-    return {variant: quote_table(*inputs, fee_rate=fee, include_tag=tag_on,
-                                 in_person=hand, has_wallet=wallet)
-            for variant, tag_on, hand, wallet in VARIANTS}
+    return {variant: quote_table(*inputs, fee_rate=fee, by_post=posted,
+                                 has_wallet=wallet)
+            for variant, posted, wallet in VARIANTS}
 
 
 class CalculatorUI(unittest.TestCase):
@@ -71,11 +65,12 @@ assert.equal(ids['market-status'].dataset.state,'error');
         self.assertLess(source.index('href="#payment-details"'), source.index('id="payment-details"'))
         self.assertIn('مواد پاکت', source)
         self.assertIn('هزینهٔ پست', source)
-        self.assertIn('پنج سنت', source)
+        self.assertIn('شش سنت', source)
         self.assertIn('هفتاد و پنج سنت', source)
         self.assertIn('سه سنت مهر مومی', source)
         self.assertIn('پاکت شش سنت', source)
-        self.assertIn('حضوری تحویل می‌گیرم', source)
+        self.assertIn('پست شود', source)
+        self.assertIn('گیره', source)
         self.assertNotIn('۰٫۱۸', source)
 
     def test_market_loading_indicator_settles_on_success_and_failure(self):
@@ -286,10 +281,10 @@ const first=ids['quote-rows'].children[0];
 assert.equal(first.children.length,3,'Keep the three primary columns');
 assert.ok(all(first).some(node=>node.textContent==='501'));
 assert.ok(all(first).some(node=>node.textContent==='0.00000501'));
-assert.ok(all(first).some(node=>node.textContent==='160,218'));
+assert.ok(all(first).some(node=>node.textContent==='88,700'));
 assert.ok(all(first).some(node=>node.tagName==='details'));
 const detailText=all(first).map(node=>node.textContent).join(' ');
-for (const word of ['شبکه','چاپ','پاکت و پست','گرداننده','ریال','1,602,180','74','49','141','783']) assert.ok(detailText.includes(word),word);
+for (const word of ['شبکه','چاپ','پاکت و پست','گرداننده','ریال','887,000','41','174','141']) assert.ok(detailText.includes(word),word);
 // One line per cost group: no per-component rows in the row details.
 for (const gone of ['مواد چاپ و مهر هر کارت؛','پاکت پستی، یک','ارسال پست (یک','سهم هر کارت از گروه پست','جمع هر کارت؛']) assert.ok(!detailText.includes(gone),gone);
 const secondText=all(ids['quote-rows'].children[1]).map(node=>node.textContent).join(' ');
@@ -300,23 +295,22 @@ await tick();
 assert.equal(requests.length,1,'No external requests or automatic polling');
 ''', page="market")
 
-    def test_fee_and_tag_choices_update_table_and_both_custom_modes_without_fetch(self):
+    def test_fee_and_post_choices_update_table_and_both_custom_modes_without_fetch(self):
         options = {speed: priced_options(("12345678901.12345678", "98765.4321"), fee)
                    for speed, fee in (("economy", "1.1"), ("medium", "2.125"), ("fast", "3.25"))}
-        self.run_script("const REACHABLE=" + json.dumps([v[0] for v in REACHABLE_VARIANTS]) + ";const choices=" + json.dumps(options) + r''';
-const payload=Object.assign(marketFixture(),choices.economy.no_tag,{quote_options:choices});
+        self.run_script("const choices=" + json.dumps(options) + r''';
+const payload=Object.assign(marketFixture(),choices.economy.no_post,{quote_options:choices});
 handler=async()=>({ok:true,json:async()=>payload}); load(); await tick();
 assert.equal(ids['quote-speed'].value,'economy');
-assert.equal(ids['quote-tag'].checked,false);
+assert.equal(ids['quote-post'].checked,false);
 for (const speed of ['economy','medium','fast']) {
-  for(const variant of REACHABLE) {
+  for(const variant of Object.keys(choices[speed])) {
     const table=choices[speed][variant];
-    const wallet=variant.endsWith('_wallet'), hand=variant.includes('_in_person'), withTag=variant.startsWith('with_tag');
+    const wallet=variant.endsWith('_wallet'), posted=variant.startsWith('with_post');
     ids['quote-speed'].value=speed; await ids['quote-speed'].emit('change');
     assert.equal(ids['quote-result'].hidden,true);
     ids['quote-has-wallet'].checked=wallet; await ids['quote-has-wallet'].emit('change');
-    ids['quote-in-person'].checked=hand; await ids['quote-in-person'].emit('change');
-    ids['quote-tag'].checked=withTag; await ids['quote-tag'].emit('change');
+    ids['quote-post'].checked=posted; await ids['quote-post'].emit('change');
     assert.equal(ids['quote-result'].hidden,true);
     assert.equal(ids['quote-tag-cost'].textContent.replaceAll(',',''),String(table.costs.tag_sats));
     assert.equal(ids['network-fee-rate'].textContent,table.assumptions.network_fee_rate);
@@ -349,11 +343,9 @@ assert.equal(requests[0].options.body,undefined);
                                ('0.000000000000000001', '0.000000000000000001', '0.000000000000000001')]:
             sat = Fraction(btc) * Fraction(207, 200) / 100000000
             network = ceiling(Fraction(fee) * 141)
-            materials = ceiling(Fraction(5, 100) * Fraction(usdt) / sat)
-            envelope = ceiling(Fraction(6, 100) * Fraction(usdt) / sat)
-            post = ceiling(Fraction(75, 100) * Fraction(usdt) / sat)
+            materials = ceiling(Fraction(6, 100) * Fraction(usdt) / sat)
             tag = ceiling(Fraction(12, 100) * Fraction(usdt) / sat)
-            fixed = network + materials + envelope + post + tag
+            fixed = network + materials + tag
             minimum = ceiling(ceiling(Fraction(21, 20) * (501 + fixed)) * sat)
             options = priced_options((btc, usdt), fee)
             for budget in (minimum - 1, minimum, minimum + 1, minimum + 100001, 10**32 - 1):
@@ -363,9 +355,8 @@ assert.equal(requests[0].options.body,undefined);
                               'total': str(total), 'remainder': str(budget - total), 'tag': str(tag)})
         self.run_script('const cases=' + json.dumps(cases) + r''';
 for(const test of cases) {
-  const payload=Object.assign(marketFixture(),test.options.no_tag,{quote_options:{economy:test.options,medium:null,fast:null}});
+  const payload=Object.assign(marketFixture(),test.options.no_post,{quote_options:{economy:test.options,medium:null,fast:null}});
   handler=async()=>({ok:true,json:async()=>payload}); load(); await tick();
-  ids['quote-tag'].checked=true; await ids['quote-tag'].emit('change');
   ids['quote-mode'].value='budget_toman'; await ids['quote-mode'].emit('change');
   await edit('quote-amount',test.budget); await ids['quote-form'].emit('submit');
   if(BigInt(test.principal)<501n) {
@@ -387,22 +378,21 @@ assert.equal(requests.length,cases.length);
 for (const damage of [
   x=>x.medium=null,
   x=>delete x.medium,
-  x=>x.medium.with_tag.costs.tag_sats=-1,
-  x=>delete x.medium.no_tag.rows[0].tag_sats,
-  x=>x.medium.with_tag.assumptions.include_tag=false,
-  x=>x.medium.with_tag.rates.satoshi_toman='200',
-  x=>x.medium.with_tag.assumptions.network_fee_rate='10001',
-  x=>x.medium.with_tag.rows[0].tag_sats+=1
+  x=>x.medium.with_post.costs.tag_sats=-1,
+  x=>delete x.medium.no_post.rows[0].tag_sats,
+  x=>x.medium.with_post.assumptions.by_post=false,
+  x=>x.medium.with_post.rates.satoshi_toman='200',
+  x=>x.medium.with_post.assumptions.network_fee_rate='10001',
+  x=>x.medium.with_post.rows[0].tag_sats+=1
 ]) {
   const options=structuredClone(choices); damage(options);
-  const payload=Object.assign(marketFixture(),options.economy.no_tag,{quote_options:options,status:'stale'});
+  const payload=Object.assign(marketFixture(),options.economy.no_post,{quote_options:options,status:'stale'});
   handler=async()=>({ok:true,json:async()=>payload}); load(); await tick();
   assert.equal(ids['quote-calculate'].disabled,false);
   assert.equal(ids['quote-speed-medium'].disabled,true,'Invalid choice must be disabled');
   assert.equal(ids['quote-speed-fast'].disabled,false);
-  assert.equal(ids['quote-tag'].disabled,false);
+  assert.equal(ids['quote-post'].disabled,false);
   assert.match(ids['quote-options-status'].textContent,/غیرفعال/);
-  ids['quote-tag'].checked=true; await ids['quote-tag'].emit('change');
   await edit('quote-amount','3000'); await ids['quote-form'].emit('submit');
   assert.equal(ids['quote-result'].hidden,false);
   assert.match(ids['quote-result-warning'].textContent,/قدیمی/);
@@ -420,23 +410,30 @@ for (const damage of [
 assert.equal(requests.length,8,'One fetch per independent page load');
 ''', page='market')
 
-    def test_wallet_choice_drops_print_and_post_groups_and_disables_the_tag(self):
+    def test_post_and_wallet_choices_switch_the_two_groups_independently(self):
         options = priced_options(("10000000000", "100000"), "1")
         self.run_script("const choices=" + json.dumps(options) + r''';
-const payload=Object.assign(marketFixture(),choices.no_tag,
+const payload=Object.assign(marketFixture(),choices.no_post,
   {quote_options:{economy:choices,medium:null,fast:null}});
 handler=async()=>({ok:true,json:async()=>payload}); load(); await tick();
 assert.equal(ids['quote-has-wallet'].disabled,false);
-assert.equal(ids['quote-tag'].disabled,false);
+assert.equal(ids['quote-post'].disabled,false);
 await edit('quote-amount','3000'); await ids['quote-form'].emit('submit');
 assert.equal(ids['quote-result'].hidden,false);
-assert.equal(ids['quote-print-materials'].textContent,'49');
+// 6 cents of materials + the 12-cent label are on every card; nothing is posted.
+assert.equal(ids['quote-print-materials'].textContent,'174');
+assert.equal(ids['quote-post-total'].textContent,'0');
+const unpostedTotal=Number(ids['quote-total-sats'].textContent.replaceAll(',',''));
+const unpostedText=ids['quote-total-sats'].textContent;
+// Posting adds the envelope and the postage and leaves the card group alone.
+ids['quote-post'].checked=true; await ids['quote-post'].emit('change');
+assert.equal(ids['quote-result'].hidden,true,'Changing the choice clears the old result');
+await edit('quote-amount','3000'); await ids['quote-form'].emit('submit');
+assert.equal(ids['quote-print-materials'].textContent,'174');
 assert.equal(ids['quote-post-total'].textContent,'783');
-const cashTotal=Number(ids['quote-total-sats'].textContent.replaceAll(',',''));
+assert.ok(Number(ids['quote-total-sats'].textContent.replaceAll(',',''))>unpostedTotal);
 // A wallet-only order prints no card and mails nothing, so both groups vanish.
 ids['quote-has-wallet'].checked=true; await ids['quote-has-wallet'].emit('change');
-assert.equal(ids['quote-tag'].disabled,true,'A wallet-only order has no card to label');
-assert.equal(ids['quote-result'].hidden,true,'Changing the choice clears the old result');
 await edit('quote-amount','3000'); await ids['quote-form'].emit('submit');
 assert.equal(ids['quote-result'].hidden,false);
 for(const field of ['print-materials','post-total'])
@@ -444,35 +441,31 @@ for(const field of ['print-materials','post-total'])
 // The principal and the network fee survive: the bitcoin still has to travel.
 assert.equal(ids['quote-principal'].textContent,'3,000');
 assert.equal(ids['quote-network'].textContent,'141');
-assert.ok(Number(ids['quote-total-sats'].textContent.replaceAll(',',''))<cashTotal);
-const walletTotal=ids['quote-total-sats'].textContent;
-// Hand delivery on top of a wallet changes nothing: nothing is left to mail.
-ids['quote-in-person'].checked=true; await ids['quote-in-person'].emit('change');
-await edit('quote-amount','3000'); await ids['quote-form'].emit('submit');
-assert.equal(ids['quote-total-sats'].textContent,walletTotal);
-// Turning both choices off restores the paper card and the postage.
-ids['quote-in-person'].checked=false; await ids['quote-in-person'].emit('change');
+assert.ok(Number(ids['quote-total-sats'].textContent.replaceAll(',',''))<unpostedTotal);
+// Turning both choices off restores the paper card and drops the postage again.
+ids['quote-post'].checked=false; await ids['quote-post'].emit('change');
 ids['quote-has-wallet'].checked=false; await ids['quote-has-wallet'].emit('change');
 await edit('quote-amount','3000'); await ids['quote-form'].emit('submit');
-assert.equal(ids['quote-print-materials'].textContent,'49');
-assert.equal(ids['quote-post-total'].textContent,'783');
+assert.equal(ids['quote-print-materials'].textContent,'174');
+assert.equal(ids['quote-post-total'].textContent,'0');
+assert.equal(ids['quote-total-sats'].textContent,unpostedText);
 assert.equal(requests.length,1,'Only the shared market request');
 ''', page="market")
 
-    def test_option_controls_are_labeled_local_and_default_to_no_tag(self):
+    def test_option_controls_are_labeled_local_and_default_to_no_post(self):
         source = self.render("costs.html")
         document = Document(source)
-        for field_id in ("quote-speed", "quote-tag"):
+        for field_id in ("quote-speed", "quote-post"):
             field = document.by_id(field_id)
             self.assertNotIn("name", field)
             self.assertIn("disabled", field)
             self.assertIn(("label", {"for": field_id}), document.elements)
             for hint in field["aria-describedby"].split():
                 self.assertTrue(document.by_id(hint))
-        self.assertNotIn("checked", document.by_id("quote-tag"))
-        self.assertEqual(document.by_id("quote-tag")["type"], "checkbox")
+        self.assertNotIn("checked", document.by_id("quote-post"))
+        self.assertEqual(document.by_id("quote-post")["type"], "checkbox")
         self.assertIn("selected", document.by_id("quote-speed-economy"))
-        for phrase in ("۰٫۱۲", "برچسب", "متوسط", "سریع", "تضمین"):
+        for phrase in ("دوازده سنت", "برچسب", "متوسط", "سریع", "تضمین"):
             self.assertIn(phrase, source)
         for field in ("quote-tag-cost",):
             self.assertEqual(document.by_id(field)["dir"], "ltr")
@@ -486,7 +479,7 @@ await edit('quote-amount','3000');
 assert.equal(ids['quote-result'].hidden,true,'Typing must not calculate');
 await ids['quote-form'].emit('submit');
 assert.equal(ids['quote-result'].hidden,false);
-for(const [field,value] of Object.entries({principal:'3,000',btc:'0.00003',network:'141','print-materials':'49','post-total':'783',operator:'199','total-sats':'4,172','total-toman':'431,802','total-rial':'4,318,020'})) {
+for(const [field,value] of Object.entries({principal:'3,000',btc:'0.00003',network:'141','print-materials':'174','post-total':'0',operator:'166','total-sats':'3,481','total-toman':'360,284','total-rial':'3,602,840'})) {
   assert.equal(ids['quote-'+field].textContent,value,field);
 }
 assert.equal(ids['quote-status'].dataset.state,'success');
@@ -502,7 +495,7 @@ handler=async()=>({ok:true,json:async()=>marketFixture()});
 load(); await tick();
 ids['quote-mode'].value='budget_toman'; await ids['quote-mode'].emit('change');
 await edit('quote-amount','300000'); await ids['quote-form'].emit('submit');
-assert.equal(ids['quote-principal'].textContent,'1,787');
+assert.equal(ids['quote-principal'].textContent,'2,445');
 assert.equal(ids['quote-operator'].textContent,'138');
 assert.equal(ids['quote-total-sats'].textContent,'2,898');
 assert.equal(ids['quote-total-toman'].textContent,'299,943');
@@ -512,7 +505,7 @@ assert.equal(ids['quote-budget-details'].hidden,false);
 await edit('quote-amount','300099');
 assert.equal(ids['quote-result'].hidden,true,'Editing invalidates the previous quote');
 await ids['quote-form'].emit('submit');
-assert.equal(ids['quote-principal'].textContent,'1,787');
+assert.equal(ids['quote-principal'].textContent,'2,445');
 assert.equal(ids['quote-remainder'].textContent,'156');
 ids['quote-mode'].value='principal_sats'; await ids['quote-mode'].emit('change');
 assert.equal(ids['quote-result'].hidden,true,'Changing units invalidates the previous quote');
@@ -555,7 +548,7 @@ assert.equal(requests.length,1);
 handler=async()=>({ok:true,json:async()=>marketFixture()}); load(); await tick();
 for(const mode of ['principal_sats','budget_toman']) {
   ids['quote-mode'].value=mode; await ids['quote-mode'].emit('change');
-  const bad=['','0','-1','+500','1e3','1.0','1,000','۵۰۰','٥٠٠',' 500','500 ','500\n','500\r','0500','9'.repeat(33),...(mode==='principal_sats'?['499','500','2100000000000001']:['160217'])];
+  const bad=['','0','-1','+500','1e3','1.0','1,000','۵۰۰','٥٠٠',' 500','500 ','500\n','500\r','0500','9'.repeat(33),...(mode==='principal_sats'?['499','500','2100000000000001']:['88699'])];
   for(const value of bad) {
     await edit('quote-amount',mode==='principal_sats'?'3000':'300000');
     await ids['quote-form'].emit('submit');
@@ -565,10 +558,10 @@ for(const mode of ['principal_sats','budget_toman']) {
     for(const key of ['principal','btc','network','print-materials','post-total','operator','total-sats','total-toman','total-rial','budget','remainder']) assert.equal(ids['quote-'+key].textContent,'','Clear old result: '+value);
     assert.equal(ids['quote-amount'].getAttribute('aria-invalid'),'true',JSON.stringify(value));
     assert.equal(ids['quote-status'].dataset.state,'error');
-    if(value==='160217') assert.match(ids['quote-status'].textContent,/کافی نیست/);
+    if(value==='88699') assert.match(ids['quote-status'].textContent,/کافی نیست/);
   }
 }
-await edit('quote-amount','160218'); await ids['quote-form'].emit('submit');
+await edit('quote-amount','88700'); await ids['quote-form'].emit('submit');
 assert.equal(ids['quote-amount'].getAttribute('aria-invalid'),null);
 assert.equal(ids['quote-principal'].textContent,'501');
 assert.equal(ids['quote-remainder'].textContent,'0');
@@ -588,19 +581,21 @@ assert.equal(requests.length,1);
         def oracle(cards):
             sat = Fraction(rates[0]) * Fraction(207, 200) / 100000000
             network = ceiling(Fraction(rates[2]) * 141)
-            materials = ceiling(Fraction(5, 100) * Fraction(rates[1]) / sat)
+            materials = ceiling(Fraction(6, 100) * Fraction(rates[1]) / sat)
+            tag = ceiling(Fraction(12, 100) * Fraction(rates[1]) / sat)
             envelope = ceiling(Fraction(6, 100) * Fraction(rates[1]) / sat)
             post = ceiling(Fraction(75, 100) * Fraction(rates[1]) / sat)
-            card = 501 + network + materials
+            card = 501 + network + materials + tag
             shared = envelope + post
             subtotal = card * cards + shared
             operator = ceiling(Fraction(1, 20) * subtotal)
             total = subtotal + operator
             return {"card": card, "shared": shared, "share": ceiling(Fraction(shared, cards)),
                     "operator": operator, "total": total,
-                    "toman": ceiling(total * sat), "product": quote_for_principal(*rates, 501, quantity=cards),
+                    "toman": ceiling(total * sat),
+                    "product": quote_for_principal(*rates, 501, quantity=cards, by_post=True),
                     "costs": {"network_sats": network, "materials_sats": materials,
-                              "envelope_sats": envelope, "post_sats": post},
+                              "envelope_sats": envelope, "post_sats": post, "tag_sats": tag},
                     "sat": str(sat)}
 
         scenarios = []
@@ -615,15 +610,15 @@ assert.equal(requests.length,1);
         sat_text = oracle(1)["sat"]
         # The payload the page receives is the site's own quote, so the browser is
         # tested against the real server shape while the oracle above stays independent.
-        server = quote_table(*rates)
+        server = quote_table(*rates, by_post=True)
         payload_block = {"costs": server["costs"], "rows": server["rows"],
                          "quantity": server["quantity"], "card_sats": server["card_sats"],
                          "shared_sats": server["shared_sats"],
                          "shared_share_sats": server["shared_share_sats"],
                          "rates": server["rates"], "assumptions": server["assumptions"]}
         self.assertEqual(server["costs"], {
-            **cost_block, "tag_sats": 0,
-            "print_materials_sats": cost_block["materials_sats"],
+            **cost_block,
+            "print_materials_sats": cost_block["materials_sats"] + cost_block["tag_sats"],
             "post_total_sats": cost_block["envelope_sats"] + cost_block["post_sats"]})
 
         self.run_script("const scenarios=" + json.dumps(scenarios) +
@@ -711,26 +706,26 @@ assert.equal(requests.length,1);
         maximum = 2100000000000000
         scenarios = []
         # Python Fraction is independent of the UI's decimal-string BigInt implementation.
-        for rate_text, network, materials, envelope, post in (
-                ("0.000000000000001", 1, 2, 3, 4),
-                ("100.00000000000000000001", 141, 150, 60, 200),
-                ("0.333333333333333333", 0, 0, 0, 0),
-                ("105.00000000000000000000000001", 443, 193, 60, 250)):
+        for rate_text, network, materials, tag, envelope, post in (
+                ("0.000000000000001", 1, 2, 5, 3, 4),
+                ("100.00000000000000000001", 141, 150, 130, 60, 200),
+                ("0.333333333333333333", 0, 0, 0, 0, 0),
+                ("105.00000000000000000000000001", 443, 193, 170, 60, 250)):
             rate = Fraction(rate_text)
 
             def quote(principal):
-                subtotal = principal + network + materials + envelope + post
+                subtotal = principal + network + materials + tag + envelope + post
                 operator = (subtotal * 5 + 99) // 100
                 total = subtotal + operator
                 cost = (total * rate.numerator + rate.denominator - 1) // rate.denominator
                 return {"principal": str(principal), "network": str(network),
-                        "print-materials": str(materials), "post-total": str(envelope + post),
+                        "print-materials": str(materials + tag), "post-total": str(envelope + post),
                         "operator": str(operator), "total-sats": str(total),
                         "total-toman": str(cost), "total-rial": str(cost * 10)}
 
             for principal in (501, 502, 3000, maximum - 1, maximum):
                 scenarios.append({"mode": "principal_sats", "input": str(principal), "rate": rate_text,
-                                  "network": network, "materials": materials,
+                                  "network": network, "materials": materials, "tag": tag,
                                   "envelope": envelope, "post": post,
                                   "expected": quote(principal)})
             for budget in (int(quote(501)["total-toman"]), int(quote(3000)["total-toman"]) + 1,
@@ -745,7 +740,7 @@ assert.equal(requests.length,1);
                 expected = quote(low)
                 expected.update(budget=str(budget), remainder=str(budget - int(expected["total-toman"])))
                 scenarios.append({"mode": "budget_toman", "input": str(budget), "rate": rate_text,
-                                  "network": network, "materials": materials,
+                                  "network": network, "materials": materials, "tag": tag,
                                   "envelope": envelope, "post": post,
                                   "expected": expected})
         self.run_script("const scenarios=" + json.dumps(scenarios) + r''';
@@ -753,11 +748,12 @@ for(const test of scenarios) {
   const payload=marketFixture();
   payload.rates.satoshi_toman=test.rate;
   payload.costs.network_sats=test.network; payload.costs.materials_sats=test.materials;
+  payload.costs.tag_sats=test.tag;
   payload.costs.envelope_sats=test.envelope; payload.costs.post_sats=test.post;
   payload.rows=payload.rows.slice(0,1);
-  const subtotal=501+test.network+test.materials+test.envelope+test.post;
+  const subtotal=501+test.network+test.materials+test.tag+test.envelope+test.post;
   const operator=Math.ceil(subtotal*5/100);
-  Object.assign(payload.rows[0],{network_sats:test.network,materials_sats:test.materials,envelope_sats:test.envelope,post_sats:test.post,operator_sats:operator,total_sats:subtotal+operator});
+  Object.assign(payload.rows[0],{network_sats:test.network,materials_sats:test.materials,tag_sats:test.tag,envelope_sats:test.envelope,post_sats:test.post,operator_sats:operator,total_sats:subtotal+operator});
   handler=async()=>({ok:true,json:async()=>payload}); load(); await tick();
   ids['quote-mode'].value=test.mode; await ids['quote-mode'].emit('change');
   await edit('quote-amount',test.input); await ids['quote-form'].emit('submit');
@@ -1092,7 +1088,7 @@ class Element {
   async emit(name) { await Promise.all((this.listeners[name] || []).map(handler=>handler({preventDefault(){}}))); }
 }
 const names = process.argv[3] === 'converter' ? ['satoshi-converter','btc-amount','satoshi-amount','converter-status','gross-valuation','gross-status','gross-result','gross-toman','gross-raw-price','gross-fetched-at','gross-stale'] :
-  process.argv[3] === 'market' ? ['market-panel','market-status','market-loading','market-stale','market-data','market-fetched-at','btc-price','usdt-price','sat-price','network-fee-rate','quote-speed','quote-speed-economy','quote-speed-medium','quote-speed-fast','quote-tag','quote-in-person','quote-has-wallet','quote-quantity','quote-tag-cost','quote-options-status','quote-rows','quote-form','quote-mode','quote-amount','quote-calculate','quote-status','quote-result','quote-principal','quote-btc','quote-network','quote-print-materials','quote-post-total','quote-operator','quote-operator-toman','quote-total-sats','quote-total-toman','quote-total-rial','quote-budget','quote-remainder','quote-budget-details','quote-result-fetched-at','quote-result-warning','quote-result-quantity'] : [];
+  process.argv[3] === 'market' ? ['market-panel','market-status','market-loading','market-stale','market-data','market-fetched-at','btc-price','usdt-price','sat-price','network-fee-rate','quote-speed','quote-speed-economy','quote-speed-medium','quote-speed-fast','quote-post','quote-has-wallet','quote-quantity','quote-tag-cost','quote-options-status','quote-rows','quote-form','quote-mode','quote-amount','quote-calculate','quote-status','quote-result','quote-principal','quote-btc','quote-network','quote-print-materials','quote-post-total','quote-operator','quote-operator-toman','quote-total-sats','quote-total-toman','quote-total-rial','quote-budget','quote-remainder','quote-budget-details','quote-result-fetched-at','quote-result-warning','quote-result-quantity'] : [];
 const ids=Object.fromEntries(names.map(name=>[name,new Element()]));
 if(ids['gross-result']) ids['gross-result'].hidden=true;
 if(ids['gross-stale']) ids['gross-stale'].hidden=true;
@@ -1136,11 +1132,11 @@ const marketFixture=()=>({status:'fresh',fetched_at:'2026-10-30T10:00:00+00:00',
   source:{prices:'https://portal.swapwallet.app/api/v1/market/prices',fees:'https://mempool.space/api/v1/fees/recommended'},
   raw_rates:{btc_toman:'10000000000',usdt_toman:'100000'},
   rates:{btc_toman:'10350000000',usdt_toman:'100000',satoshi_toman:'103.5'},
-  assumptions:{exchange_fee_percent:'3.5',operator_fee_percent:'5',materials_usd:'0.05',envelope_usd:'0.06',post_usd:'0.75',tag_usd:'0.12',seal_usd:'0.03',paper_usd:'0.01',print_usd:'0.01',transaction_vbytes:141,has_wallet:false,network_fee_rate:'1'},
-  costs:{network_sats:141,materials_sats:49,envelope_sats:58,post_sats:725,tag_sats:0,print_materials_sats:49,post_total_sats:783},
-  quantity:1,card_sats:691,shared_sats:783,shared_share_sats:783,
-  rows:[{principal_sats:501,btc:'0.00000501',quantity:1,network_sats:141,materials_sats:49,envelope_sats:58,post_sats:725,tag_sats:0,print_materials_sats:49,post_total_sats:783,card_sats:691,shared_sats:783,shared_share_sats:783,operator_sats:74,operator_toman:7659,total_sats:1548,total_toman:160218,total_rial:1602180,budget_toman:null,remainder_toman:0},
-        {principal_sats:1787,btc:'0.00001787',quantity:1,network_sats:141,materials_sats:49,envelope_sats:58,post_sats:725,tag_sats:0,print_materials_sats:49,post_total_sats:783,card_sats:1977,shared_sats:783,shared_share_sats:783,operator_sats:138,operator_toman:14283,total_sats:2898,total_toman:299943,total_rial:2999430,budget_toman:300000,remainder_toman:57}]});
+  assumptions:{exchange_fee_percent:'3.5',operator_fee_percent:'5',materials_usd:'0.06',clip_usd:'0.01',envelope_usd:'0.06',post_usd:'0.75',tag_usd:'0.12',seal_usd:'0.03',paper_usd:'0.01',print_usd:'0.01',transaction_vbytes:141,by_post:false,has_wallet:false,network_fee_rate:'1'},
+  costs:{network_sats:141,materials_sats:58,envelope_sats:0,post_sats:0,tag_sats:116,print_materials_sats:174,post_total_sats:0},
+  quantity:1,card_sats:816,shared_sats:0,shared_share_sats:0,
+  rows:[{principal_sats:501,btc:'0.00000501',quantity:1,network_sats:141,materials_sats:58,envelope_sats:0,post_sats:0,tag_sats:116,print_materials_sats:174,post_total_sats:0,card_sats:816,shared_sats:0,shared_share_sats:0,operator_sats:41,operator_toman:4244,total_sats:857,total_toman:88700,total_rial:887000,budget_toman:null,remainder_toman:0},
+        {principal_sats:2445,btc:'0.00002445',quantity:1,network_sats:141,materials_sats:58,envelope_sats:0,post_sats:0,tag_sats:116,print_materials_sats:174,post_total_sats:0,card_sats:2760,shared_sats:0,shared_share_sats:0,operator_sats:138,operator_toman:14283,total_sats:2898,total_toman:299943,total_rial:2999430,budget_toman:300000,remainder_toman:57}]});
 const load=()=>{
   // A reload gets a new DOM, not another set of listeners on the previous page.
   for(const name of names) ids[name]=new Element();
@@ -1148,7 +1144,7 @@ const load=()=>{
   if(ids['quote-mode']) ids['quote-mode'].value='principal_sats';
 if(ids['quote-quantity']) ids['quote-quantity'].value='1';
   if(ids['quote-speed']) ids['quote-speed'].value='economy';
-  if(ids['quote-tag']) ids['quote-tag'].checked=false;
+  if(ids['quote-post']) ids['quote-post'].checked=false;
   if(ids['quote-has-wallet']) ids['quote-has-wallet'].checked=false;
   if(ids['quote-calculate']) ids['quote-calculate'].disabled=true;
   vm.runInThisContext(fs.readFileSync(process.argv[2],'utf8'));

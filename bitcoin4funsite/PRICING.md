@@ -20,23 +20,24 @@
 
 ۱. **هزینهٔ تمام‌شدهٔ خرید خودمان: ۳٫۵٪** — داخل نرخ است، پس سطر ساتوشی جدا ندارد. در `assumptions.exchange_fee_percent = "3.5"` دیده می‌شود و با نرخ تعدیل‌شده اثبات می‌شود.
 
-۲. **چاپ، مهر و موم و برچسب NFC** — یک سطر واحد: `print_materials_sats = materials_sats + tag_sats`. هزینهٔ مواد پاکت پنج سنت است و از سه قلم تشکیل می‌شود: مهر مومی سه سنت، کاغذ یک سنت و چاپ یک سنت. برچسب اختیاری است و دوازده سنت هزینه دارد؛ وقتی انتخاب نشود سهم برچسب صفر است ولی سطر چاپ و مهر همچنان هست.
+۲. **چاپ، مهر و موم، گیره و برچسب NFC** — یک سطر واحد: `print_materials_sats = materials_sats + tag_sats`. هزینهٔ مواد پاکت شش سنت است و از چهار قلم تشکیل می‌شود: مهر مومی سه سنت، کاغذ یک سنت، چاپ یک سنت و گیره یک سنت. برچسب NFC اختیاری نیست و روی هر کارت هست؛ دوازده سنت هزینه دارد و سهم آن فقط برای خریدارِ دارای کیف پول صفر می‌شود.
 
-۳. **پست** — یک سطر واحد: `post_total_sats = envelope_sats + post_sats`. هزینهٔ پاکت شش سنت و هزینهٔ پست هفتاد و پنج سنت است.
+۳. **پست** — یک سطر واحد: `post_total_sats = envelope_sats + post_sats`. هزینهٔ پاکت شش سنت و هزینهٔ پست هفتاد و پنج سنت است و فقط با انتخاب «پست شود» حساب می‌شود.
 
 برای تبدیل این هزینه‌ها، هر تتر معادل یک دلار فرض شده است؛ نوسان تتر نسبت به دلار در این تخمین لحاظ نمی‌شود. تفکیک مواد در فرض‌ها می‌آید و مبلغ گروه دوباره به آن افزوده نمی‌شود:
 
-    materials_usd = "0.05"
+    materials_usd = "0.06"
     envelope_usd  = "0.06"
     post_usd      = "0.75"
     tag_usd       = "0.12"
     seal_usd      = "0.03"
     paper_usd     = "0.01"
     print_usd     = "0.01"
-    materials_sats = ceil(0.05 × adjusted_usdt_toman / satoshi_toman)
-    envelope_sats  = ceil(0.06 × adjusted_usdt_toman / satoshi_toman)
-    post_sats      = ceil(0.75 × adjusted_usdt_toman / satoshi_toman)
-    tag_sats       = ceil(0.12 × adjusted_usdt_toman / satoshi_toman) if include_tag else 0
+    clip_usd      = "0.01"
+    materials_sats = ceil(0.06 × adjusted_usdt_toman / satoshi_toman)
+    envelope_sats  = ceil(0.06 × adjusted_usdt_toman / satoshi_toman) if by_post else 0
+    post_sats      = ceil(0.75 × adjusted_usdt_toman / satoshi_toman) if by_post else 0
+    tag_sats       = ceil(0.12 × adjusted_usdt_toman / satoshi_toman) unless has_wallet
     print_materials_sats = materials_sats + tag_sats
     post_total_sats      = envelope_sats + post_sats
 
@@ -66,37 +67,35 @@
 
 `shared_sats` بلوک هزینه‌ای است که در هر سفارش یک‌بار پرداخت می‌شود. چون کارمزد ثابت تهیهٔ بیت‌کوین حذف شده، این بلوک دقیقاً همان گروه پست است؛ پس `shared_sats == post_total_sats` و این دو عدد به‌ناچار یکی‌اند. نام گروهی برای نمایش است و نام `shared_` برای حساب تعداد کارت و `shared_share_sats` می‌ماند.
 
-## دو انتخاب تحویل، جدا از هم
+## یک انتخاب تحویل و یک انتخاب کیف پول، جدا از هم
 
-**«حضوری تحویل می‌گیرم» (`in_person`)** فقط گروه پست را صفر می‌کند، چون ارسالی انجام نمی‌شود. گروه چاپ و مهر (مهر، کاغذ، چاپ و برچسب اختیاری) همیشه حساب می‌شود، چون روی خود کارت خرج شده است. هزینهٔ شبکه و کارمزد گرداننده تغییر نمی‌کنند.
+**«پست شود» (`by_post`)** تنها چیزی است که گروه پست را روشن می‌کند. اگر تیک نخورد، تحویل حضوری است و پاکت و پست صفر می‌شوند. گروه چاپ و مهر (مهر، کاغذ، چاپ، گیره و برچسب) همیشه حساب می‌شود، چون روی خود کارت خرج شده است. هزینهٔ شبکه و کارمزد گرداننده تغییر نمی‌کنند. گزینهٔ قدیمی «حضوری تحویل می‌گیرم» حذف شده و دیگر کلیدی به نام `in_person` وجود ندارد.
 
 **«از قبل کیف پول دارم» (`has_wallet`)** یعنی کارتی چاپ، مهر و برچسب نمی‌شود و چیزی هم پست نمی‌شود؛ بیت‌کوین مستقیم به آدرس خودِ خریدار می‌رود. پس گروه چاپ و مهر و گروه پست هر دو صفر می‌شوند:
 
-    materials_sats = 0 if has_wallet else ceil(0.05 × …)
-    tag_sats       = 0 if has_wallet else (ceil(0.12 × …) if include_tag else 0)
-    envelope_sats  = 0 if (in_person or has_wallet) else ceil(0.06 × …)
-    post_sats      = 0 if (in_person or has_wallet) else ceil(0.75 × …)
+    materials_sats = 0 if has_wallet else ceil(0.06 × …)
+    tag_sats       = 0 if has_wallet else ceil(0.12 × …)
+    envelope_sats  = 0 if (not by_post or has_wallet) else ceil(0.06 × …)
+    post_sats      = 0 if (not by_post or has_wallet) else ceil(0.75 × …)
 
-اصل مبلغ، هزینهٔ شبکه و کارمزد گرداننده می‌مانند، چون تراکنش هنوز باید به آدرس خریدار برود. با این تیک، برچسب NFC بی‌معناست و چک‌باکس آن در صفحه غیرفعال می‌شود. هر دو تیک می‌توانند هم‌زمان انتخاب شوند؛ نتیجه‌اش با تیک کیف پول تنها یکی است، چون چیزی برای تحویل نمانده است.
+اصل مبلغ، هزینهٔ شبکه و کارمزد گرداننده می‌مانند، چون تراکنش هنوز باید به آدرس خریدار برود. هر دو تیک می‌توانند هم‌زمان انتخاب شوند؛ نتیجه‌اش با تیک کیف پول تنها یکی است، چون چیزی برای تحویل نمانده است.
 
-پاسخ بازار برای هر سرعت **هشت** حالت دارد و هر دو طرف (پایتون و مرورگر) باید همان مجموعه را بسازند و همان را اعتبارسنجی کنند:
+پاسخ بازار برای هر سرعت **چهار** حالت دارد و هر دو طرف (پایتون و مرورگر) باید همان مجموعه را بسازند و همان را اعتبارسنجی کنند:
 
-    no_tag                          no_tag_wallet
-    with_tag                        with_tag_wallet
-    no_tag_in_person                no_tag_in_person_wallet
-    with_tag_in_person              with_tag_in_person_wallet
+    no_post               no_post_wallet
+    with_post             with_post_wallet
 
-کلیدهای `in_person` و `has_wallet` در `assumptions` وضعیت همان حالت را می‌گویند و مرورگر آن‌ها را با انتخاب کاربر مقایسه می‌کند. اگر یک حالت جا بیفتد، مرورگر کل پاسخ را رد می‌کند و صفحه «نرخ در دسترس نیست» نشان می‌دهد.
+کلیدهای `by_post` و `has_wallet` در `assumptions` وضعیت همان حالت را می‌گویند و مرورگر آن‌ها را با انتخاب کاربر مقایسه می‌کند. اگر یک حالت جا بیفتد، مرورگر کل پاسخ را رد می‌کند و صفحه «نرخ در دسترس نیست» نشان می‌دهد. برچسب NFC دیگر بُعد انتخاب نیست، پس `include_tag` و `with_tag`/`no_tag` حذف شده‌اند.
 
 ## تفکیک مواد، پاکت و پست
 
 سه جزء جدا هستند و هر سه در `costs` و در هر ردیف می‌آیند:
 
-    materials_sats = ceil(0.05 × adjusted_usdt_toman / satoshi_toman)   # مهر ۳ + کاغذ ۱ + چاپ ۱
-    envelope_sats  = ceil(0.06 × adjusted_usdt_toman / satoshi_toman)   # فقط ارسال پستی
-    post_sats      = ceil(0.75 × adjusted_usdt_toman / satoshi_toman)   # فقط ارسال پستی
+    materials_sats = ceil(0.06 × adjusted_usdt_toman / satoshi_toman)   # مهر ۳ + کاغذ ۱ + چاپ ۱ + گیره ۱
+    envelope_sats  = ceil(0.06 × adjusted_usdt_toman / satoshi_toman)   # فقط با «پست شود»
+    post_sats      = ceil(0.75 × adjusted_usdt_toman / satoshi_toman)   # فقط با «پست شود»
 
-مواد همیشه هست؛ پاکت و پست در تحویل حضوری یا خرید با کیف پول خودِ خریدار صفر می‌شوند.
+مواد همیشه هست؛ پاکت و پست بدون تیک پست یا در خرید با کیف پول خودِ خریدار صفر می‌شوند.
 
 تمام محاسبات سرور ده‌دهی دقیق‌اند. سهم‌های ساتوشی و مبلغ نهایی تومان رو به بالا گرد می‌شوند و اجزا در پاسخ عمومی قابل مشاهده‌اند.
 
@@ -137,8 +136,8 @@
 
 توابع محاسبهٔ سمت پایتون برای اصل دلخواه و بودجه:
 
-    quote_for_principal(btc_toman, usdt_toman, fee_rate, principal_sats, *, include_tag=False, in_person=False, has_wallet=False, quantity=1)
-    quote_for_budget(btc_toman, usdt_toman, fee_rate, budget_toman, *, include_tag=False, in_person=False, has_wallet=False, quantity=1)
+    quote_for_principal(btc_toman, usdt_toman, fee_rate, principal_sats, *, by_post=False, has_wallet=False, quantity=1)
+    quote_for_budget(btc_toman, usdt_toman, fee_rate, budget_toman, *, by_post=False, has_wallet=False, quantity=1)
 
 ## انتخاب‌ها و قرارداد پاسخ عمومی
 
@@ -148,16 +147,15 @@
     medium = halfHourFee
     fast = fastestFee
 
-همان درخواست بازار، جدول کامل هر انتخاب را برمی‌گرداند. کلیدهای قدیمی پاسخ همچنان جدول اقتصادی بدون برچسب و بدون کیف پول‌اند:
+همان درخواست بازار، جدول کامل هر انتخاب را برمی‌گرداند. کلیدهای قدیمی پاسخ همچنان جدول اقتصادی بدون پست و بدون کیف پول‌اند:
 
     fee_rate
     fee_rates = {economy, medium, fast}
     quote_options = {
-        economy: {no_tag: quote_table(...), with_tag: ..., no_tag_in_person: ...,
-                  with_tag_in_person: ..., no_tag_wallet: ..., with_tag_wallet: ...,
-                  no_tag_in_person_wallet: ..., with_tag_in_person_wallet: ...},
-        medium: {همان هشت حالت},
-        fast:   {همان هشت حالت}
+        economy: {no_post: quote_table(...), with_post: ..., no_post_wallet: ...,
+                  with_post_wallet: ...},
+        medium: {همان چهار حالت},
+        fast:   {همان چهار حالت}
     }
     costs.network_sats
     costs.materials_sats
@@ -175,15 +173,15 @@
     rows[].post_total_sats
     assumptions.exchange_fee_percent = "3.5"
     assumptions.operator_fee_percent = "5"
-    assumptions.materials_usd = "0.05"
+    assumptions.materials_usd = "0.06"
     assumptions.post_usd = "0.75"
     assumptions.tag_usd = "0.12"
     assumptions.seal_usd = "0.03"
     assumptions.paper_usd = "0.01"
     assumptions.print_usd = "0.01"
+    assumptions.clip_usd = "0.01"
     assumptions.envelope_usd = "0.06"
-    assumptions.include_tag = false | true
-    assumptions.in_person = false | true
+    assumptions.by_post = false | true
     assumptions.has_wallet = false | true
     quantity
     card_sats
@@ -194,12 +192,12 @@
     rows[].shared_sats
     rows[].shared_share_sats
 
-اگر نرخ متوسط یا سریع گم‌شده یا نامعتبر باشد، فقط همان گزینه ناموجود و در صفحه غیرفعال می‌شود. نرخ دیگری برای آن فرض نمی‌شود. خراب بودن قیمت پایه یا نرخ اقتصادی، کل برآورد را ناموجود می‌کند. مرورگر عددهای صحیح ناامن را رد می‌کند؛ در این حالت هم قیمت ساختگی نشان داده نمی‌شود. پاسخ قدیمی بدون انتخاب‌ها فقط برای حالت اقتصادی بدون برچسب قابل استفاده است.
+اگر نرخ متوسط یا سریع گم‌شده یا نامعتبر باشد، فقط همان گزینه ناموجود و در صفحه غیرفعال می‌شود. نرخ دیگری برای آن فرض نمی‌شود. خراب بودن قیمت پایه یا نرخ اقتصادی، کل برآورد را ناموجود می‌کند. مرورگر عددهای صحیح ناامن را رد می‌کند؛ در این حالت هم قیمت ساختگی نشان داده نمی‌شود. پاسخ قدیمی بدون انتخاب‌ها فقط برای حالت اقتصادی بدون پست قابل استفاده است.
 
     quote_options.medium = null
     quote_options.fast = null
 
-انتخاب کارمزد، برچسب، تحویل حضوری و کیف پول، هم جدول و هم محاسبه‌گر دلخواه را عوض می‌کند. با هر تغییر، نتیجهٔ قبلی پاک می‌شود؛ برای نتیجهٔ دلخواه باید دوباره دکمهٔ محاسبه را زد. تغییر انتخاب، درخواست تازه‌ای نمی‌فرستد و مقدار، بودجه و انتخاب‌ها به سرور ارسال نمی‌شوند. هشدار قدیمی بودن و زمان دریافت برای همهٔ انتخاب‌ها مشترک است.
+انتخاب کارمزد، پست و کیف پول، هم جدول و هم محاسبه‌گر دلخواه را عوض می‌کند. با هر تغییر، نتیجهٔ قبلی پاک می‌شود؛ برای نتیجهٔ دلخواه باید دوباره دکمهٔ محاسبه را زد. تغییر انتخاب، درخواست تازه‌ای نمی‌فرستد و مقدار، بودجه و انتخاب‌ها به سرور ارسال نمی‌شوند. هشدار قدیمی بودن و زمان دریافت برای همهٔ انتخاب‌ها مشترک است.
 
 ## ارزش خام موجودی در تبدیل‌گر
 

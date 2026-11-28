@@ -322,31 +322,28 @@ class ApplicationContract(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json
         self.assertIn('quote_options', data)
-        # All eight tag / hand-delivery / wallet combinations, because the browser
-        # validates every one of them and rejects a payload that carries fewer.
+        # All four post / wallet combinations, because the browser validates every
+        # one of them and rejects a payload that carries fewer.
         combinations = (
-            ('no_tag', False, False, False), ('with_tag', True, False, False),
-            ('no_tag_in_person', False, True, False), ('with_tag_in_person', True, True, False),
-            ('no_tag_wallet', False, False, True), ('with_tag_wallet', True, False, True),
-            ('no_tag_in_person_wallet', False, True, True),
-            ('with_tag_in_person_wallet', True, True, True),
+            ('no_post', False, False), ('with_post', True, False),
+            ('no_post_wallet', False, True), ('with_post_wallet', True, True),
         )
         for speed, rate in service.snapshot.return_value['fee_rates'].items():
             self.assertEqual(set(data['quote_options'][speed]), {name for name, *_ in combinations})
-            for variant, tag_on, hand, wallet in combinations:
+            for variant, posted, wallet in combinations:
                 self.assertEqual(data['quote_options'][speed][variant],
-                                 quote_table('21000000000', '270000', rate, include_tag=tag_on,
-                                             in_person=hand, has_wallet=wallet))
+                                 quote_table('21000000000', '270000', rate, by_post=posted,
+                                             has_wallet=wallet))
         # A wallet-only order pays for no card and no postage.
-        wallet = data['quote_options']['economy']['no_tag_wallet']
+        wallet = data['quote_options']['economy']['no_post_wallet']
         self.assertEqual((wallet['costs']['print_materials_sats'], wallet['costs']['post_total_sats']), (0, 0))
-        # The top-level quote is exactly the economy/no_tag option. quote_table also
+        # The top-level quote is exactly the economy/no_post option. quote_table also
         # publishes the per-order quantity and the shared-cost block, so those keys
         # belong in this comparison too.
         self.assertEqual({key: data[key] for key in (
             'rates', 'costs', 'assumptions', 'rows',
             'quantity', 'card_sats', 'shared_sats', 'shared_share_sats')},
-                         data['quote_options']['economy']['no_tag'])
+                         data['quote_options']['economy']['no_post'])
         for invalid in (None, 'NaN', True, '0', '10001'):
             service.snapshot.return_value['fee_rates']['medium'] = invalid
             data = client.get('/api/market').json

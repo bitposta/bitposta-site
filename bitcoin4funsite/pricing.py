@@ -128,11 +128,10 @@ def _rate(value, maximum: Decimal, name: str) -> Decimal:
     return amount
 
 
-def _pricing_inputs(btc_toman, usdt_toman, fee_rate, include_tag=False,
-                    in_person=False, has_wallet=False):
+def _pricing_inputs(btc_toman, usdt_toman, fee_rate, by_post=False,
+                    has_wallet=False):
     """Prepare the shared adjusted rates and fixed costs in a private context."""
-    for name, value in (("include_tag", include_tag), ("in_person", in_person),
-                        ("has_wallet", has_wallet)):
+    for name, value in (("by_post", by_post), ("has_wallet", has_wallet)):
         if type(value) is not bool:
             raise ValueError(f"{name} must be a boolean")
     raw_btc = _rate(btc_toman, Decimal("1e15"), "btc_toman")
@@ -143,20 +142,22 @@ def _pricing_inputs(btc_toman, usdt_toman, fee_rate, include_tag=False,
         adjusted_usdt = raw_usdt
         satoshi_toman = adjusted_btc / SATOSHIS_PER_BTC
         network_sats = _ceil(rate * 141)
-        # Group 2 — print, wax seal and the optional NFC label. It is spent on
+        # Group 2 — print, wax seal, the clip and the NFC label. It is spent on
         # the card itself, so it is always charged: $0.03 seal + $0.01 paper
-        # + $0.01 print = $0.05, plus $0.12 for the label when it is chosen.
+        # + $0.01 print + $0.01 clip = $0.06, plus $0.12 for the label, which is
+        # on EVERY card and is no longer an option the buyer can drop.
         # A buyer who already has a wallet gets no card, so the whole group is
         # zero for them.
         materials_sats = (0 if has_wallet
-                          else _ceil(Decimal("0.05") * adjusted_usdt / satoshi_toman))
+                          else _ceil(Decimal("0.06") * adjusted_usdt / satoshi_toman))
         # Group 3 — the postal envelope and the postage, charged once per order.
-        # Hand delivery drops both because nothing is mailed; so does a buyer
-        # who already has a wallet, because there is no card to put in it.
-        mailed = not (in_person or has_wallet)
+        # Posting is an opt-in choice: a buyer who collects the card by hand pays
+        # neither line, and neither does a buyer who already has a wallet,
+        # because there is no card to put in an envelope.
+        mailed = by_post and not has_wallet
         envelope_sats = _ceil(Decimal("0.06") * adjusted_usdt / satoshi_toman) if mailed else 0
         post_sats = _ceil(Decimal("0.75") * adjusted_usdt / satoshi_toman) if mailed else 0
-        tag_sats = (0 if has_wallet or not include_tag
+        tag_sats = (0 if has_wallet
                     else _ceil(Decimal("0.12") * adjusted_usdt / satoshi_toman))
         metadata = {
             "rates": {
@@ -166,12 +167,12 @@ def _pricing_inputs(btc_toman, usdt_toman, fee_rate, include_tag=False,
             },
             "assumptions": {
                 "exchange_fee_percent": "3.5", "operator_fee_percent": "5",
-                "materials_usd": "0.05", "envelope_usd": "0.06", "post_usd": "0.75",
-                "tag_usd": "0.12", "include_tag": include_tag,
-                "in_person": in_person, "has_wallet": has_wallet,
+                "materials_usd": "0.06", "envelope_usd": "0.06", "post_usd": "0.75",
+                "tag_usd": "0.12", "by_post": by_post, "has_wallet": has_wallet,
                 "transaction_vbytes": 141,
                 "network_fee_rate": _decimal_text(rate),
                 "seal_usd": "0.03", "paper_usd": "0.01", "print_usd": "0.01",
+                "clip_usd": "0.01",
             },
             "costs": {"network_sats": network_sats,
                       "materials_sats": materials_sats,
@@ -220,18 +221,19 @@ def _quantity(value, name: str = "quantity") -> int:
 
 
 def quote_for_principal(btc_toman, usdt_toman, fee_rate, principal_sats, *,
-                        include_tag=False, in_person=False, has_wallet=False,
+                        by_post=False, has_wallet=False,
                         quantity=1) -> dict:
     """Quote one supply-bounded package; row fields keep the v1 numeric types.
 
     The returned row also includes the table's rates, assumptions and costs.
     Rates follow quote_table. Principal accepts int (not bool) or unsigned ASCII
     digits, at most 64 characters, in [501, MAX_SATOSHIS]. Otherwise ValueError.
-    in_person drops the postal envelope and the postage, because the buyer
-    collects the card by hand. has_wallet drops the print/seal/label group AND
-    the postal group, because no card is made or mailed: the bitcoin simply goes
-    to the buyer's own address. The network fee stays, because the operator
-    still sends the transaction.
+    by_post charges the postal envelope and the postage; without it the buyer
+    collects the card by hand and only the print group is charged. The NFC label
+    belongs to every card and is no longer optional. has_wallet drops the
+    print/seal/clip/label group AND the postal group, because no card is made or
+    mailed: the bitcoin simply goes to the buyer's own address. The network fee
+    stays, because the operator still sends the transaction.
     quantity is the number of identical cards in ONE order (an int in [1, 100],
     default 1). It multiplies only the card-bound costs — the principal, the
     delivery network fee, the print/seal materials and the tag. The postal
@@ -243,8 +245,8 @@ def quote_for_principal(btc_toman, usdt_toman, fee_rate, principal_sats, *,
     principal = _unsigned_integer(principal_sats, "principal_sats", 501, MAX_SATOSHIS)
     cards = _quantity(quantity)
     (satoshi_toman, network, materials, envelope, post, tag,
-     metadata) = _pricing_inputs(btc_toman, usdt_toman, fee_rate, include_tag,
-                                 in_person, has_wallet)
+     metadata) = _pricing_inputs(btc_toman, usdt_toman, fee_rate, by_post,
+                                 has_wallet)
     with localcontext(Context(prec=128)):
         row = _quote_row(principal, network, materials, post, satoshi_toman, tag=tag,
                          envelope=envelope, quantity=cards)
@@ -252,7 +254,7 @@ def quote_for_principal(btc_toman, usdt_toman, fee_rate, principal_sats, *,
 
 
 def quote_for_budget(btc_toman, usdt_toman, fee_rate, budget_toman, *,
-                     include_tag=False, in_person=False, has_wallet=False,
+                     by_post=False, has_wallet=False,
                      quantity=1) -> dict:
     """Return the largest principal in [501, MAX_SATOSHIS] fitting the budget.
 
@@ -261,16 +263,16 @@ def quote_for_budget(btc_toman, usdt_toman, fee_rate, budget_toman, *,
     belongs to quote_table only. If 501 satoshis cannot be afforded, ValueError
     is raised (no fictitious principal or row). Successful rows include
     rates/assumptions/costs and the unspent remainder.
-    in_person drops the postal envelope and the postage; has_wallet drops the
-    print/seal/label group and the postal group as well.
+    by_post adds the postal envelope and the postage; has_wallet drops the
+    print/seal/clip/label group and the postal group as well.
     quantity multiplies only the card-bound costs (see quote_for_principal), so
     the postal charges are paid once for the whole order.
     """
     budget = _unsigned_integer(budget_toman, "budget_toman", 0, 10**64 - 1)
     cards = _quantity(quantity)
     (satoshi_toman, network, materials, envelope, post, tag,
-     metadata) = _pricing_inputs(btc_toman, usdt_toman, fee_rate, include_tag,
-                                 in_person, has_wallet)
+     metadata) = _pricing_inputs(btc_toman, usdt_toman, fee_rate, by_post,
+                                 has_wallet)
     with localcontext(Context(prec=128)):
         minimum = _quote_row(501, network, materials, post, satoshi_toman, tag=tag,
                              envelope=envelope, quantity=cards)
@@ -293,15 +295,15 @@ def quote_for_budget(btc_toman, usdt_toman, fee_rate, budget_toman, *,
     return {**row, **metadata}
 
 
-def quote_table(btc_toman, usdt_toman, fee_rate, *, include_tag=False,
-                in_person=False, has_wallet=False, quantity=1) -> dict:
+def quote_table(btc_toman, usdt_toman, fee_rate, *, by_post=False,
+                has_wallet=False, quantity=1) -> dict:
     """Return an offline quote using the selected fee in sat/vbyte.
 
     Rates accept int, Decimal or unsigned ASCII decimal text, never float/bool.
     Raw prices are positive and <= 1e15 toman; fee is positive and <= 10,000
     sat/vbyte. Rates have at most 18 decimal places (minimum positive 1e-18).
-    Malformed/out-of-bounds inputs raise ValueError. The three option flags must
-    be bool and default to False.
+    Malformed/out-of-bounds inputs raise ValueError. Both option flags must be
+    bool and default to False.
 
     Both raw prices are used as received. The bitcoin rate carries the owner's
     3.5% acquisition markup, because that is the all-in cost of buying the coin
@@ -313,10 +315,10 @@ def quote_table(btc_toman, usdt_toman, fee_rate, *, include_tag=False,
     on both sides would cancel out.
     Every following ceiling is explicit (no intermediate currency rounding):
       network_sats = ceil(fee_rate * 141)
-      materials_sats = 0 if has_wallet else ceil(0.05 * usdt_toman / satoshi_toman)
-      envelope_sats = 0 if in_person or has_wallet else ceil(0.06 * usdt_toman / satoshi_toman)
-      post_sats = 0 if in_person or has_wallet else ceil(0.75 * usdt_toman / satoshi_toman)
-      tag_sats = 0 if has_wallet or not include_tag else ceil(0.12 * usdt_toman / satoshi_toman)
+      materials_sats = 0 if has_wallet else ceil(0.06 * usdt_toman / satoshi_toman)
+      envelope_sats = 0 if has_wallet or not by_post else ceil(0.06 * usdt_toman / satoshi_toman)
+      post_sats = 0 if has_wallet or not by_post else ceil(0.75 * usdt_toman / satoshi_toman)
+      tag_sats = 0 if has_wallet else ceil(0.12 * usdt_toman / satoshi_toman)
       print_materials_sats = materials_sats + tag_sats
       post_total_sats = envelope_sats + post_sats
       operator_sats = ceil(0.05 * (card_sats * quantity + shared_sats))
@@ -326,14 +328,16 @@ def quote_table(btc_toman, usdt_toman, fee_rate, *, include_tag=False,
     operator_toman is the operator's income for that row: the same 5% fee
     converted to toman and rounded up once. It is derived from operator_sats,
     never from total_toman, so the two ceilings are not applied twice.
-    The 0.05 USD materials charge is the wax seal, the paper and the printing,
-    and it is always spent on the card itself. Postal delivery adds two separate
-    charges: a 0.06 USD envelope and 0.75 USD postage. in_person=True drops only
-    those two, because the buyer collects the card by hand; materials, the tag
-    charge and the network fee are unaffected.
+    The 0.06 USD materials charge is the wax seal, the paper, the printing and
+    the clip that holds the card, and it is always spent on the card itself.
+    The NFC label is not optional: every card carries one, so its 0.12 USD is
+    charged with the card and is zero only for a buyer who already has a wallet.
+    Posting adds two separate charges: a 0.06 USD envelope and 0.75 USD postage.
+    They are charged only when by_post=True, because otherwise the buyer collects
+    the card by hand; materials and the network fee are unaffected either way.
     has_wallet=True is a different choice: the buyer already has a wallet, so no
-    card is printed, sealed or labelled and nothing is mailed. Both the
-    print/seal/label group and the postal group become zero. The principal, the
+    card is printed, sealed, clipped or labelled and nothing is mailed. Both the
+    print/seal/clip/label group and the postal group become zero. The principal, the
     operator fee and the network fee remain, because the bitcoin still has to
     reach the buyer's own address.
     network_sats is the separate delivery transaction from the operator's own
@@ -352,8 +356,8 @@ def quote_table(btc_toman, usdt_toman, fee_rate, *, include_tag=False,
     than five separate orders.
     """
     (satoshi_toman, network_sats, materials_sats, envelope_sats, post_sats, tag,
-     metadata) = _pricing_inputs(btc_toman, usdt_toman, fee_rate, include_tag,
-                                 in_person, has_wallet)
+     metadata) = _pricing_inputs(btc_toman, usdt_toman, fee_rate, by_post,
+                                 has_wallet)
     cards = _quantity(quantity)
     with localcontext(Context(prec=128)):
         def build(principal, budget=None):

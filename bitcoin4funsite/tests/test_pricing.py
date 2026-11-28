@@ -73,59 +73,65 @@ class BitcoinConversionTests(unittest.TestCase):
 class QuoteTableTests(unittest.TestCase):
     def test_minimum_principal_is_501_with_exact_inverse_boundary(self):
         from pricing import quote_for_principal, quote_for_budget, quote_table
-        for tag in (False, True):
+        for posted in (False, True):
             for wallet in (False, True):
                 args = ("10000000000", "100000", "1.1")
                 with self.assertRaises(ValueError):
-                    quote_for_principal(*args, 500, include_tag=tag, has_wallet=wallet)
-                row = quote_for_principal(*args, 501, include_tag=tag, has_wallet=wallet)
+                    quote_for_principal(*args, 500, by_post=posted, has_wallet=wallet)
+                row = quote_for_principal(*args, 501, by_post=posted, has_wallet=wallet)
                 self.assertEqual(row['principal_sats'], 501)
-                first = quote_table(*args, include_tag=tag, has_wallet=wallet)['rows'][0]
+                first = quote_table(*args, by_post=posted, has_wallet=wallet)['rows'][0]
                 self.assertEqual(first, {key: row[key] for key in first})
                 budget = row['total_toman']
-                self.assertEqual(quote_for_budget(*args, budget, include_tag=tag,
+                self.assertEqual(quote_for_budget(*args, budget, by_post=posted,
                                                   has_wallet=wallet)['principal_sats'], 501)
                 with self.assertRaises(ValueError):
-                    quote_for_budget(*args, budget - 1, include_tag=tag, has_wallet=wallet)
+                    quote_for_budget(*args, budget - 1, by_post=posted, has_wallet=wallet)
 
     def test_print_and_postal_groups_split_materials_envelope_and_postage(self):
         from pricing import quote_for_budget, quote_for_principal, quote_table
 
         inputs = ("10000000000", "100000", "1.1")
-        # 3.5% markup -> satoshi price 103.5 toman. 5 cents materials -> 49 sats;
-        # 6 cents envelope -> 58 sats; 75 cents postage -> 725 sats.
-        # ceil(5% * (501 + 156 + 49 + 58 + 725)) = ceil(5% * 1489) = 75.
-        # ceil((1489 + 75) * 103.5) = ceil(1564 * 103.5) = 161874 toman.
-        for include_tag in (False, True):
-            row = quote_for_principal(*inputs, 501, include_tag=include_tag)
+        # 3.5% markup -> satoshi price 103.5 toman. 6 cents of materials (seal 3 +
+        # paper 1 + print 1 + clip 1) -> 58 sats; the 12-cent NFC label is on EVERY
+        # card -> 116 sats. Posting is opt-in: a 6-cent envelope -> 58 sats and
+        # 75 cents of postage -> 725 sats, and only with by_post.
+        for by_post in (False, True):
+            row = quote_for_principal(*inputs, 501, by_post=by_post)
             self.assertEqual(row["network_sats"], 156)
-            self.assertEqual(row["materials_sats"], 49)
-            self.assertEqual(row["envelope_sats"], 58)
-            self.assertEqual(row["post_sats"], 725)
-            # Group 2 is print + seal + the optional label; group 3 is envelope + postage.
+            self.assertEqual(row["materials_sats"], 58)
+            self.assertEqual(row["tag_sats"], 116)
+            self.assertEqual(row["envelope_sats"], 58 if by_post else 0)
+            self.assertEqual(row["post_sats"], 725 if by_post else 0)
+            # Group 2 is print + seal + clip + label; group 3 is envelope + postage.
             self.assertEqual(row["print_materials_sats"], row["materials_sats"] + row["tag_sats"])
+            self.assertEqual(row["print_materials_sats"], 174)
             self.assertEqual(row["post_total_sats"], row["envelope_sats"] + row["post_sats"])
-            self.assertEqual(row["post_total_sats"], 783)
-            self.assertEqual(row["costs"]["materials_sats"], 49)
-            self.assertEqual(row["costs"]["envelope_sats"], 58)
-            self.assertEqual(row["costs"]["post_sats"], 725)
+            self.assertEqual(row["post_total_sats"], 783 if by_post else 0)
+            self.assertEqual(row["costs"]["materials_sats"], 58)
+            self.assertEqual(row["costs"]["envelope_sats"], 58 if by_post else 0)
+            self.assertEqual(row["costs"]["post_sats"], 725 if by_post else 0)
+            self.assertEqual(row["costs"]["tag_sats"], 116)
             self.assertEqual(row["costs"]["print_materials_sats"], row["print_materials_sats"])
-            self.assertEqual(row["costs"]["post_total_sats"], 783)
-            self.assertEqual(row["assumptions"]["materials_usd"], "0.05")
+            self.assertEqual(row["costs"]["post_total_sats"], row["post_total_sats"])
+            self.assertEqual(row["assumptions"]["materials_usd"], "0.06")
+            self.assertEqual(row["assumptions"]["clip_usd"], "0.01")
             self.assertEqual(row["assumptions"]["post_usd"], "0.75")
             self.assertEqual(
                 (row["assumptions"]["seal_usd"], row["assumptions"]["paper_usd"],
                  row["assumptions"]["print_usd"], row["assumptions"]["envelope_usd"]),
                 ("0.03", "0.01", "0.01", "0.06"))
-            table = quote_table(*inputs, include_tag=include_tag)["rows"][0]
-            self.assertEqual((table["materials_sats"], table["envelope_sats"], table["post_sats"]),
-                             (49, 58, 725))
+            table = quote_table(*inputs, by_post=by_post)["rows"][0]
+            self.assertEqual((table["materials_sats"], table["tag_sats"],
+                              table["envelope_sats"], table["post_sats"]),
+                             (58, 116, 58 if by_post else 0, 725 if by_post else 0))
         row = quote_for_principal(*inputs, 501)
+        # 501 + 156 + 58 + 116 = 831; ceil(5% * 831) = 42; ceil(873 * 103.5) = 90356.
         self.assertEqual((row["operator_sats"], row["total_sats"], row["total_toman"]),
-                         (75, 1564, 161874))
+                         (42, 873, 90356))
         with self.assertRaisesRegex(ValueError, "insufficient"):
-            quote_for_budget(*inputs, 161873)
-        self.assertEqual(quote_for_budget(*inputs, 161874)["principal_sats"], 501)
+            quote_for_budget(*inputs, 90355)
+        self.assertEqual(quote_for_budget(*inputs, 90356)["principal_sats"], 501)
 
     def test_the_two_fixed_acquisition_fees_are_gone_from_every_payload(self):
         """The 2-cent conversion fee and the 423-satoshi transfer must not return."""
@@ -149,51 +155,54 @@ class QuoteTableTests(unittest.TestCase):
                 self.assertNotIn(key, row, key)
             self.assertEqual(row["post_total_sats"], row["envelope_sats"] + row["post_sats"])
 
-    def test_optional_tag_is_separate_and_included_in_operator_subtotal(self):
+    def test_nfc_label_is_on_every_card_and_included_in_operator_subtotal(self):
         from fractions import Fraction
         from pricing import quote_table, quote_for_principal, quote_for_budget
 
         ceiling = lambda x: -(-x.numerator // x.denominator)
         for fee in ("1.1", "2.3456789", "8.7654321"):
-            for include_tag in (False, True):
-                inputs = ("12345678901.12345678", "98765.4321", fee)
-                sat = Fraction(inputs[0]) * Fraction(207, 200) / 100000000
-                usdt = Fraction(inputs[1])
-                tag = ceiling(Fraction(12, 100) * usdt / sat) if include_tag else 0
-                table = quote_table(*inputs, include_tag=include_tag)
-                self.assertEqual(table["costs"]["tag_sats"], tag)
-                self.assertEqual(table["costs"]["print_materials_sats"],
-                                 table["costs"]["materials_sats"] + tag)
-                self.assertEqual(table["assumptions"]["tag_usd"], "0.12")
-                self.assertIs(table["assumptions"]["include_tag"], include_tag)
-                for row in table["rows"]:
-                    self.assertEqual(row["tag_sats"], tag)
-                    subtotal = (row["principal_sats"] + row["network_sats"]
-                                + row["materials_sats"] + row["envelope_sats"]
-                                + row["post_sats"] + tag)
-                    self.assertEqual(row["operator_sats"], ceiling(Fraction(1, 20) * subtotal))
-                    self.assertEqual(row["total_toman"],
-                                     ceiling(ceiling(Fraction(21, 20) * subtotal) * sat))
-                    custom = (quote_for_principal(*inputs, 501, include_tag=include_tag)
-                              if row["budget_toman"] is None else
-                              quote_for_budget(*inputs, row["budget_toman"], include_tag=include_tag))
-                    self.assertEqual({key: custom[key] for key in row}, row)
-                    if row["budget_toman"] is not None:
-                        # Independent inverse: binary search on this oracle's own cost
-                        # function, so no closed-form approximation can drift.
-                        def cost(principal):
-                            sub = (principal + row["network_sats"] + row["materials_sats"]
-                                   + row["envelope_sats"] + row["post_sats"] + tag)
-                            return ceiling(ceiling(Fraction(21, 20) * sub) * sat)
-                        low, high = 501, 2100000000000000
-                        while low < high:
-                            middle = (low + high + 1) // 2
-                            if cost(middle) <= row["budget_toman"]:
-                                low = middle
-                            else:
-                                high = middle - 1
-                        self.assertEqual(row["principal_sats"], low)
-        self.assertEqual(quote_table(*inputs), quote_table(*inputs, include_tag=False))
+            inputs = ("12345678901.12345678", "98765.4321", fee)
+            sat = Fraction(inputs[0]) * Fraction(207, 200) / 100000000
+            usdt = Fraction(inputs[1])
+            # The label is not optional: every card carries one, so the tag cost
+            # never depends on a flag and there is no include_tag key any more.
+            tag = ceiling(Fraction(12, 100) * usdt / sat)
+            table = quote_table(*inputs)
+            self.assertEqual(table["costs"]["tag_sats"], tag)
+            self.assertEqual(table["costs"]["print_materials_sats"],
+                             table["costs"]["materials_sats"] + tag)
+            self.assertEqual(table["assumptions"]["tag_usd"], "0.12")
+            self.assertNotIn("include_tag", table["assumptions"])
+            for row in table["rows"]:
+                self.assertEqual(row["tag_sats"], tag)
+                subtotal = (row["principal_sats"] + row["network_sats"]
+                            + row["materials_sats"] + row["envelope_sats"]
+                            + row["post_sats"] + tag)
+                self.assertEqual(row["operator_sats"], ceiling(Fraction(1, 20) * subtotal))
+                self.assertEqual(row["total_toman"],
+                                 ceiling(ceiling(Fraction(21, 20) * subtotal) * sat))
+                custom = (quote_for_principal(*inputs, 501)
+                          if row["budget_toman"] is None else
+                          quote_for_budget(*inputs, row["budget_toman"]))
+                self.assertEqual({key: custom[key] for key in row}, row)
+                if row["budget_toman"] is not None:
+                    # Independent inverse: binary search on this oracle's own cost
+                    # function, so no closed-form approximation can drift.
+                    def cost(principal):
+                        sub = (principal + row["network_sats"] + row["materials_sats"]
+                               + row["envelope_sats"] + row["post_sats"] + tag)
+                        return ceiling(ceiling(Fraction(21, 20) * sub) * sat)
+                    low, high = 501, 2100000000000000
+                    while low < high:
+                        middle = (low + high + 1) // 2
+                        if cost(middle) <= row["budget_toman"]:
+                            low = middle
+                        else:
+                            high = middle - 1
+                    self.assertEqual(row["principal_sats"], low)
+        # Both flags default to False and saying so changes nothing.
+        self.assertEqual(quote_table(*inputs),
+                         quote_table(*inputs, by_post=False, has_wallet=False))
 
     def test_has_wallet_drops_print_and_postal_groups_but_keeps_network(self):
         from fractions import Fraction
@@ -216,7 +225,7 @@ class QuoteTableTests(unittest.TestCase):
         self.assertLess(wallet["total_sats"], cash["total_sats"])
         self.assertLess(wallet["total_toman"], cash["total_toman"])
         # The tag cannot survive a wallet-only order: there is no card to label.
-        self.assertEqual(quote_for_principal(*inputs, 501, include_tag=True,
+        self.assertEqual(quote_for_principal(*inputs, 501, by_post=True,
                                              has_wallet=True)["tag_sats"], 0)
         # The choice reaches the table, the single quote and the budget inverse.
         table = quote_table(*inputs, has_wallet=True)
@@ -228,7 +237,7 @@ class QuoteTableTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "insufficient"):
             quote_for_budget(*inputs, wallet["total_toman"] - 1, has_wallet=True)
         # Both choices together stay consistent: nothing physical is left to pay for.
-        both = quote_for_principal(*inputs, 501, in_person=True, has_wallet=True)
+        both = quote_for_principal(*inputs, 501, by_post=True, has_wallet=True)
         self.assertEqual(both["total_sats"], wallet["total_sats"])
 
     def test_three_cost_groups_plus_operator_fee_are_the_published_total(self):
@@ -244,21 +253,20 @@ class QuoteTableTests(unittest.TestCase):
         self.assertEqual(Fraction(quote_table(*inputs)["rates"]["btc_toman"]),
                          Fraction(inputs[0]) * Fraction(207, 200))
         self.assertEqual(quote_table(*inputs)["assumptions"]["exchange_fee_percent"], "3.5")
-        for tag in (False, True):
-            for hand in (False, True):
-                for wallet in (False, True):
-                    row = quote_for_principal(*inputs, 5000, include_tag=tag,
-                                              in_person=hand, has_wallet=wallet)
-                    print_group = row["print_materials_sats"]
-                    post_group = row["post_total_sats"]
-                    self.assertEqual(print_group, row["materials_sats"] + row["tag_sats"])
-                    self.assertEqual(post_group, row["envelope_sats"] + row["post_sats"])
-                    self.assertEqual(
-                        row["principal_sats"] + row["network_sats"] + print_group + post_group
-                        + row["operator_sats"], row["total_sats"])
-                    self.assertEqual(row["operator_sats"],
-                                     ceiling(Fraction(1, 20) * (row["total_sats"] - row["operator_sats"])))
-                    self.assertEqual(row["total_toman"], ceiling(row["total_sats"] * sat))
+        for posted in (False, True):
+            for wallet in (False, True):
+                row = quote_for_principal(*inputs, 5000, by_post=posted,
+                                          has_wallet=wallet)
+                print_group = row["print_materials_sats"]
+                post_group = row["post_total_sats"]
+                self.assertEqual(print_group, row["materials_sats"] + row["tag_sats"])
+                self.assertEqual(post_group, row["envelope_sats"] + row["post_sats"])
+                self.assertEqual(
+                    row["principal_sats"] + row["network_sats"] + print_group + post_group
+                    + row["operator_sats"], row["total_sats"])
+                self.assertEqual(row["operator_sats"],
+                                 ceiling(Fraction(1, 20) * (row["total_sats"] - row["operator_sats"])))
+                self.assertEqual(row["total_toman"], ceiling(row["total_sats"] * sat))
 
     def test_exchange_markup_is_charged_once_and_never_as_a_principal_fee(self):
         """The 3.5% acquisition markup lives in the rate only; no per-row percentage fee."""
@@ -297,19 +305,19 @@ class QuoteTableTests(unittest.TestCase):
         from pricing import quote_table, quote_for_principal, quote_for_budget
         for function, extra in ((quote_table, ()), (quote_for_principal, (501,)), (quote_for_budget, (500000,))):
             inputs = ('12345678901.12345678', '98765.4321', '1.23456789', *extra)
-            for flag in ('include_tag', 'in_person', 'has_wallet'):
+            for flag in ('by_post', 'has_wallet'):
                 for invalid in ('false', 'true', 0, 1, None, [], {}):
                     with self.subTest(function=function.__name__, flag=flag, invalid=invalid):
                         with self.assertRaises(ValueError):
                             function(*inputs, **{flag: invalid})
-            expected = function(*inputs, include_tag=True, in_person=True, has_wallet=True)
+            expected = function(*inputs, by_post=True, has_wallet=True)
             with localcontext() as context:
                 context.prec = 1
                 context.Emax, context.Emin = 1, -1
                 for signal in context.traps:
                     context.traps[signal] = True
                 self.assertEqual(function(*(Decimal(x) for x in inputs[:3]), *extra,
-                                          include_tag=True, in_person=True, has_wallet=True), expected)
+                                          by_post=True, has_wallet=True), expected)
 
     def test_first_quote_exposes_adjusted_rates_and_each_rounded_cost(self):
         pricing = importlib.import_module("pricing")
@@ -322,27 +330,28 @@ class QuoteTableTests(unittest.TestCase):
         })
         self.assertEqual(quote["assumptions"], {
             "exchange_fee_percent": "3.5", "operator_fee_percent": "5",
-            "materials_usd": "0.05", "post_usd": "0.75",
-            "tag_usd": "0.12", "include_tag": False, "in_person": False,
+            "materials_usd": "0.06", "post_usd": "0.75",
+            "tag_usd": "0.12", "by_post": False,
             "has_wallet": False, "transaction_vbytes": 141,
             "network_fee_rate": "1.1",
-            "seal_usd": "0.03", "paper_usd": "0.01", "print_usd": "0.01", "envelope_usd": "0.06",
+            "seal_usd": "0.03", "paper_usd": "0.01", "print_usd": "0.01",
+            "clip_usd": "0.01", "envelope_usd": "0.06",
         })
-        self.assertEqual(quote["costs"], {"network_sats": 156, "materials_sats": 49,
-                                          "envelope_sats": 58, "post_sats": 725, "tag_sats": 0,
-                                          "print_materials_sats": 49, "post_total_sats": 783})
-        # subtotal 501+156+49+58+725 = 1489; ceil(0.05 * 1489) = 75;
-        # total 1564; ceil(1564 * 103.5) = 161874 toman.
+        self.assertEqual(quote["costs"], {"network_sats": 156, "materials_sats": 58,
+                                          "envelope_sats": 0, "post_sats": 0, "tag_sats": 116,
+                                          "print_materials_sats": 174, "post_total_sats": 0})
+        # subtotal 501+156+58+116 = 831; ceil(0.05 * 831) = 42;
+        # total 873; ceil(873 * 103.5) = 90356 toman.
         self.assertEqual(quote["rows"][0], {
             "principal_sats": 501, "btc": "0.00000501", "quantity": 1,
-            "network_sats": 156, "materials_sats": 49,
-            "envelope_sats": 58, "post_sats": 725, "tag_sats": 0,
-            "print_materials_sats": 49, "post_total_sats": 783,
+            "network_sats": 156, "materials_sats": 58,
+            "envelope_sats": 0, "post_sats": 0, "tag_sats": 116,
+            "print_materials_sats": 174, "post_total_sats": 0,
             # Card-bound costs (principal + network + materials + tag) and the
             # shared block paid once per order (envelope + postage).
-            "card_sats": 706, "shared_sats": 783, "shared_share_sats": 783,
-            "operator_sats": 75, "operator_toman": 7763, "total_sats": 1564,
-            "total_toman": 161874, "total_rial": 1618740,
+            "card_sats": 831, "shared_sats": 0, "shared_share_sats": 0,
+            "operator_sats": 42, "operator_toman": 4347, "total_sats": 873,
+            "total_toman": 90356, "total_rial": 903560,
             "budget_toman": None, "remainder_toman": 0,
         })
 
@@ -368,7 +377,7 @@ class QuoteTableTests(unittest.TestCase):
                 self.assertLessEqual(row["total_toman"], row["budget_toman"])
                 self.assertEqual(row["remainder_toman"], row["budget_toman"] - row["total_toman"])
                 next_principal = row["principal_sats"] + 1
-                next_subtotal = next_principal + 156 + 49 + 58 + 725
+                next_subtotal = next_principal + 156 + 58 + 116
                 next_operator = int((Decimal(next_subtotal) * Decimal("0.05")).to_integral_value(rounding=ROUND_CEILING))
                 next_total = int((Decimal(next_subtotal + next_operator) * Decimal("103.5")).to_integral_value(rounding=ROUND_CEILING))
                 self.assertGreater(next_total, row["budget_toman"])
@@ -410,8 +419,8 @@ class QuoteTableTests(unittest.TestCase):
         from pricing import quote_table
 
         # Chosen so the 501-satoshi row costs exactly 100,000 toman with the
-        # 5-cent materials, 6-cent envelope, 75-cent postage and 3.5% markup model.
-        quote = quote_table("18195366000", "1", "0.001")
+        # 6-cent materials, 12-cent NFC label and 3.5% markup model (no posting).
+        quote = quote_table("18229696473", "1", "0.001")
         self.assertEqual(quote["rows"][0]["total_toman"], 100000)
         self.assertEqual(quote["rows"][1]["budget_toman"], 200000)
         self.assertEqual(quote["rows"][-1]["budget_toman"], 3000000)
@@ -445,21 +454,20 @@ class QuoteTableTests(unittest.TestCase):
                 adjusted_usdt = Fraction(usdt)
                 sat_price = adjusted_btc / 100000000
                 network = ceiling(Fraction(fee) * 141)
-                materials = ceiling(Fraction(5, 100) * adjusted_usdt / sat_price)
-                envelope = ceiling(Fraction(6, 100) * adjusted_usdt / sat_price)
-                post = ceiling(Fraction(75, 100) * adjusted_usdt / sat_price)
+                materials = ceiling(Fraction(6, 100) * adjusted_usdt / sat_price)
+                tag = ceiling(Fraction(12, 100) * adjusted_usdt / sat_price)
                 self.assertEqual(quote["costs"], {"network_sats": network,
                                                   "materials_sats": materials,
-                                                  "envelope_sats": envelope,
-                                                  "post_sats": post, "tag_sats": 0,
-                                                  "print_materials_sats": materials,
-                                                  "post_total_sats": envelope + post})
+                                                  "envelope_sats": 0,
+                                                  "post_sats": 0, "tag_sats": tag,
+                                                  "print_materials_sats": materials + tag,
+                                                  "post_total_sats": 0})
                 self.assertEqual(Fraction(quote["rates"]["btc_toman"]), adjusted_btc)
                 self.assertEqual(Fraction(quote["rates"]["usdt_toman"]), adjusted_usdt)
                 for row in quote["rows"]:
                     principal = row["principal_sats"]
                     self.assertEqual(btc_to_sats(row["btc"]), principal)
-                    subtotal = principal + network + materials + envelope + post
+                    subtotal = principal + network + materials + tag
                     operator = ceiling(Fraction(1, 20) * subtotal)
                     self.assertEqual(row["operator_sats"], operator)
                     self.assertEqual(row["total_sats"], subtotal + operator)
@@ -487,10 +495,9 @@ class CustomQuoteTests(unittest.TestCase):
             fee = decimal_rate(10000, rng.choice((0, 8, 18)))
             sat_price = Fraction(btc) * Fraction(207, 200) / 100000000
             network = ceiling(Fraction(fee) * 141)
-            materials = ceiling(Fraction(5, 100) * Fraction(usdt) / sat_price)
-            envelope = ceiling(Fraction(6, 100) * Fraction(usdt) / sat_price)
-            post = ceiling(Fraction(75, 100) * Fraction(usdt) / sat_price)
-            fixed = network + materials + envelope + post
+            materials = ceiling(Fraction(6, 100) * Fraction(usdt) / sat_price)
+            tag = ceiling(Fraction(12, 100) * Fraction(usdt) / sat_price)
+            fixed = network + materials + tag
             principal = rng.choice((501, rng.randint(501, MAX_SATOSHIS), MAX_SATOSHIS))
             subtotal = principal + fixed
             budget = ceiling(ceiling(Fraction(21, 20) * subtotal) * sat_price) + rng.choice((-1, 0, 1))
@@ -620,21 +627,20 @@ class CustomQuoteTests(unittest.TestCase):
         fixture = json.loads((Path(__file__).parent / "fixtures" / "quote_calculator.json").read_text())
         ceiling = lambda x: -(-x.numerator // x.denominator)
         supply = 2100000000000000
-        self.assertEqual(len(fixture["cases"]), 17)
+        self.assertEqual(len(fixture["cases"]), 19)
         for case in fixture["cases"]:
             with self.subTest(case=case["id"]):
                 inputs = case["inputs"]
                 btc, usdt = Fraction(inputs["btc_toman"]), Fraction(inputs["usdt_toman"])
                 sat_price = btc * Fraction(207, 200) / 100000000
                 network = ceiling(Fraction(inputs["fee_rate"]) * 141)
-                materials = ceiling(Fraction(5, 100) * usdt / sat_price)
-                hand = inputs.get("in_person", False)
+                materials = ceiling(Fraction(6, 100) * usdt / sat_price)
+                posted = inputs.get("by_post", False)
                 wallet = inputs.get("has_wallet", False)
-                mailed = not (hand or wallet)
+                mailed = posted and not wallet
                 envelope = ceiling(Fraction(6, 100) * usdt / sat_price) if mailed else 0
                 post = ceiling(Fraction(75, 100) * usdt / sat_price) if mailed else 0
-                tag = (ceiling(Fraction(12, 100) * usdt / sat_price)
-                       if inputs.get("include_tag", False) and not wallet else 0)
+                tag = 0 if wallet else ceiling(Fraction(12, 100) * usdt / sat_price)
                 materials = 0 if wallet else materials
                 fixed = network + materials + envelope + post + tag
 
@@ -683,7 +689,8 @@ class CustomQuoteTests(unittest.TestCase):
                                                    ("post_sats", post), ("tag_sats", tag),
                                                    ("print_materials_sats", materials + tag),
                                                    ("post_total_sats", envelope + post))})
-                self.assertEqual(expected["assumptions"]["materials_usd"], "0.05")
+                self.assertEqual(expected["assumptions"]["materials_usd"], "0.06")
+                self.assertEqual(expected["assumptions"]["clip_usd"], "0.01")
                 self.assertEqual(expected["assumptions"]["post_usd"], "0.75")
                 self.assertEqual(expected["assumptions"]["exchange_fee_percent"], "3.5")
                 self.assertEqual(expected["assumptions"]["operator_fee_percent"], "5")
@@ -779,10 +786,9 @@ class CustomQuoteTests(unittest.TestCase):
                 ceiling = lambda x: -(-x.numerator // x.denominator)
                 sat_price = Fraction(btc) * Fraction(207, 200) / 100000000
                 network = ceiling(Fraction(fee) * 141)
-                materials = ceiling(Fraction(5, 100) * Fraction(usdt) / sat_price)
-                envelope = ceiling(Fraction(6, 100) * Fraction(usdt) / sat_price)
-                post = ceiling(Fraction(75, 100) * Fraction(usdt) / sat_price)
-                fixed = network + materials + envelope + post
+                materials = ceiling(Fraction(6, 100) * Fraction(usdt) / sat_price)
+                tag = ceiling(Fraction(12, 100) * Fraction(usdt) / sat_price)
+                fixed = network + materials + tag
 
                 def cost(principal):
                     subtotal = principal + fixed
@@ -799,8 +805,8 @@ class CustomQuoteTests(unittest.TestCase):
                 principal_row = pricing.quote_for_principal(btc, usdt, fee, row["principal_sats"])
                 self.assertEqual({**principal_row, "budget_toman": budget,
                                   "remainder_toman": budget - row["total_toman"]}, row)
-        self.assertEqual(inverse("10000000000", "100000", "1.1", 161874)["principal_sats"], 501)
-        self.assertEqual(inverse("10000000000", "100000", "1.1", 161874)["remainder_toman"], 0)
+        self.assertEqual(inverse("10000000000", "100000", "1.1", 90356)["principal_sats"], 501)
+        self.assertEqual(inverse("10000000000", "100000", "1.1", 90356)["remainder_toman"], 0)
         self.assertGreater(inverse("10000000000", "100000", "1.1", 300000)["remainder_toman"], 0)
 
     def test_custom_principal_requires_bounded_unsigned_integer(self):
@@ -840,12 +846,10 @@ class CustomQuoteTests(unittest.TestCase):
                 ceiling = lambda x: -(-x.numerator // x.denominator)
                 sat_price = Fraction(btc) * Fraction(207, 200) / 100000000
                 network = ceiling(Fraction(fee) * 141)
-                materials = ceiling(Fraction(5, 100) * Fraction(usdt) / sat_price)
-                envelope = ceiling(Fraction(6, 100) * Fraction(usdt) / sat_price)
-                post = ceiling(Fraction(75, 100) * Fraction(usdt) / sat_price)
-                operator = ceiling(Fraction(1, 20) * (principal + network + materials
-                                                     + envelope + post))
-                total = principal + network + materials + envelope + post + operator
+                materials = ceiling(Fraction(6, 100) * Fraction(usdt) / sat_price)
+                tag = ceiling(Fraction(12, 100) * Fraction(usdt) / sat_price)
+                operator = ceiling(Fraction(1, 20) * (principal + network + materials + tag))
+                total = principal + network + materials + tag + operator
                 self.assertEqual({key: row[key] for key in (
                     "principal_sats", "network_sats", "materials_sats",
                     "envelope_sats", "post_sats", "print_materials_sats", "post_total_sats",
@@ -854,8 +858,8 @@ class CustomQuoteTests(unittest.TestCase):
                 )}, {
                     "principal_sats": principal, "network_sats": network,
                     "materials_sats": materials,
-                    "envelope_sats": envelope, "post_sats": post,
-                    "print_materials_sats": materials, "post_total_sats": envelope + post,
+                    "envelope_sats": 0, "post_sats": 0,
+                    "print_materials_sats": materials + tag, "post_total_sats": 0,
                     "operator_sats": operator, "total_sats": total,
                     "total_toman": ceiling(total * sat_price),
                     "total_rial": ceiling(total * sat_price) * 10,

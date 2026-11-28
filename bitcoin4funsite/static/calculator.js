@@ -40,14 +40,13 @@
   /** The largest card count the pricing core accepts; keep in step with pricing._quantity. */
   const MAX_QUANTITY = 100;
   /**
-   * Every tag / hand-delivery / wallet combination, in the order pricing.py's
-   * /api/market builds them: [key, withTag, handDelivered, hasWallet].
+   * Every post / wallet combination, in the order app.py's /api/market builds
+   * them: [key, byPost, hasWallet]. The NFC label is on every card, so it is no
+   * longer a dimension.
    */
   const VARIANTS = [
-    ["no_tag", false, false, false], ["with_tag", true, false, false],
-    ["no_tag_in_person", false, true, false], ["with_tag_in_person", true, true, false],
-    ["no_tag_wallet", false, false, true], ["with_tag_wallet", true, false, true],
-    ["no_tag_in_person_wallet", false, true, true], ["with_tag_in_person_wallet", true, true, true]
+    ["no_post", false, false], ["with_post", true, false],
+    ["no_post_wallet", false, true], ["with_post_wallet", true, true]
   ];
   function validSnapshot(market) {
     return market && ["fresh", "stale"].includes(market.status) &&
@@ -173,19 +172,18 @@
   let catalog = null;
   let marketSnapshot = null;
   const speed = document.getElementById("quote-speed");
-  const tag = document.getElementById("quote-tag");
-  const inPerson = document.getElementById("quote-in-person");
+  const posted = document.getElementById("quote-post");
   const quantityInput = document.getElementById("quote-quantity");
   const hasWallet = document.getElementById("quote-has-wallet");
   /**
-   * The catalog key for the current three-way choice. Hand delivery drops the
-   * postal envelope and postage; a buyer who already has a wallet drops the
-   * print/seal/label group AND the postal group, because no card is made or
-   * mailed. The suffixes are ordered so every one of the eight combinations has
-   * its own key, and the server builds exactly the same set.
+   * The catalog key for the current two-way choice. Posting adds the envelope and
+   * the postage; a buyer who already has a wallet drops the print/seal/clip/label
+   * group AND the postal group, because no card is made or mailed. The suffix is
+   * ordered so every one of the four combinations has its own key, and the
+   * server builds exactly the same set.
    */
-  const variantName = (withTag, hand, wallet) =>
-    (withTag ? "with_tag" : "no_tag") + (hand ? "_in_person" : "") + (wallet ? "_wallet" : "");
+  const variantName = (byPost, wallet) =>
+    (byPost ? "with_post" : "no_post") + (wallet ? "_wallet" : "");
 
   let quantity = 1;
 
@@ -318,7 +316,7 @@
 
   function selectQuote() {
     clearResult();
-    const selected = catalog?.[speed.value]?.[variantName(tag.checked, inPerson.checked, hasWallet.checked)];
+    const selected = catalog?.[speed.value]?.[variantName(posted.checked, hasWallet.checked)];
     if (!selected) {
       snapshot = null;
       calculate.disabled = true;
@@ -338,23 +336,18 @@
     invalidate();
   }
   speed.addEventListener("change", selectQuote);
-  tag.addEventListener("change", selectQuote);
-  inPerson.addEventListener("change", selectQuote);
-  hasWallet.addEventListener("change", () => {
-    // A wallet-only order prints no card, so there is nothing to label: the tag
-    // cost is zero and the checkbox is disabled rather than left misleading.
-    if (hasWallet.checked) tag.checked = false;
-    tag.disabled = hasWallet.checked || !catalog?.economy?.with_tag;
-    selectQuote();
-  });
+  posted.addEventListener("change", selectQuote);
+  hasWallet.addEventListener("change", selectQuote);
 
   function validMarket(market) {
     if (!validSnapshot(market) ||
         !market.rates || ![market.rates.btc_toman, market.rates.usdt_toman, market.rates.satoshi_toman].every(positiveDecimal) ||
         market.assumptions?.exchange_fee_percent !== "3.5" ||
         market.assumptions?.operator_fee_percent !== "5" ||
-        market.assumptions?.materials_usd !== "0.05" || market.assumptions?.envelope_usd !== "0.06" || market.assumptions?.post_usd !== "0.75" ||
+        market.assumptions?.materials_usd !== "0.06" || market.assumptions?.clip_usd !== "0.01" ||
+        market.assumptions?.envelope_usd !== "0.06" || market.assumptions?.post_usd !== "0.75" ||
         market.assumptions?.transaction_vbytes !== 141 ||
+        typeof market.assumptions?.by_post !== "boolean" ||
         typeof market.assumptions?.has_wallet !== "boolean" ||
         !positiveDecimal(market.assumptions?.network_fee_rate) ||
         !integer(market.costs?.network_sats) || !integer(market.costs?.materials_sats) ||
@@ -402,10 +395,9 @@
     });
   }
 
-  function validChoice(market, choice, withTag, hand, wallet) {
+  function validChoice(market, choice, byPost, wallet) {
     if (!choice || choice.assumptions?.tag_usd !== "0.12" ||
-        choice.assumptions?.include_tag !== withTag ||
-        choice.assumptions?.in_person !== hand ||
+        choice.assumptions?.by_post !== byPost ||
         choice.assumptions?.has_wallet !== wallet ||
         !integer(choice.costs?.tag_sats) ||
         !validMarket({ ...market, ...choice }) ||
@@ -418,14 +410,15 @@
     const dollarCost = cents => ceilDivide(cents * usdt.numerator * sat.denominator,
       100n * usdt.denominator * sat.numerator);
     const network = ceilDivide(fee.numerator * 141n, fee.denominator);
-    // Print, seal and the optional label are spent on the card. Hand delivery
-    // drops only the postal charges; a buyer who already has a wallet gets no
-    // card and no envelope, so both groups are zero for them.
-    const mailed = !(hand || wallet);
-    const materials = wallet ? 0n : dollarCost(5n);
+    // Print, seal, clip and the label are spent on the card and the label is on
+    // every card, so the tag cost is charged with the card. Posting adds only the
+    // postal charges; a buyer who already has a wallet gets no card and no
+    // envelope, so both groups are zero for them.
+    const mailed = byPost && !wallet;
+    const materials = wallet ? 0n : dollarCost(6n);
     const envelope = mailed ? dollarCost(6n) : 0n;
     const post = mailed ? dollarCost(75n) : 0n;
-    const tagCost = withTag && !wallet ? dollarCost(12n) : 0n;
+    const tagCost = wallet ? 0n : dollarCost(12n);
     if (BigInt(choice.costs.network_sats) !== network || BigInt(choice.costs.materials_sats) !== materials ||
         BigInt(choice.costs.envelope_sats) !== envelope ||
         BigInt(choice.costs.post_sats) !== post ||
@@ -504,24 +497,22 @@
       catalog = {};
       for (const name of ["economy", "medium", "fast"]) {
         const choices = market.quote_options?.[name];
-        // All eight combinations must be present and self-consistent; the page
+        // All four combinations must be present and self-consistent; the page
         // never invents a variant the server did not price.
-        if (choices && VARIANTS.every(([variant, withTag, hand, wallet]) =>
-          validChoice(market, choices[variant], withTag, hand, wallet))) catalog[name] = choices;
+        if (choices && VARIANTS.every(([variant, byPost, wallet]) =>
+          validChoice(market, choices[variant], byPost, wallet))) catalog[name] = choices;
         document.getElementById("quote-speed-" + name).disabled = !catalog[name];
       }
-      // Older snapshots remain usable, but cannot invent tag or priority costs.
-      if (market.quote_options === undefined) catalog.economy = { no_tag: market };
+      // Older snapshots remain usable, but cannot invent priority costs.
+      if (market.quote_options === undefined) catalog.economy = { no_post: market };
       if (!catalog.economy) throw new Error("Economy options unavailable");
       document.getElementById("quote-speed-economy").disabled = false;
       speed.value = "economy";
-      tag.checked = false;
-      inPerson.checked = false;
+      posted.checked = false;
       hasWallet.checked = false;
       speed.disabled = false;
-      tag.disabled = !catalog.economy.with_tag;
-      inPerson.disabled = !catalog.economy.no_tag_in_person;
-      hasWallet.disabled = !catalog.economy.no_tag_wallet;
+      posted.disabled = !catalog.economy.with_post;
+      hasWallet.disabled = !catalog.economy.no_post_wallet;
       if (quantityInput) quantityInput.disabled = false;
       document.getElementById("quote-options-status").textContent =
         ["medium", "fast"].some(name => !catalog[name])
@@ -545,7 +536,7 @@
       snapshot = null;
       catalog = null;
       speed.disabled = true;
-      tag.disabled = true;
+      posted.disabled = true;
       calculate.disabled = true;
       clearResult();
       quoteStatus.dataset.state = "error";
