@@ -10,6 +10,56 @@
   <h1>داخل پاکت چقدر است؟<br>جمع پرداختی چقدر؟</h1>
   <p class="page-deck">همهٔ پول پرداختی شما به بیت‌کوین تبدیل نمی‌شود. بخشی برای بیت‌کوین و بخشی برای هزینهٔ شبکه، گروه چاپ و مهر، پست و کارمزد گرداننده است. عددهای این صفحه برآورد هستند؛ قیمت نهایی یا زمان تأیید را تضمین نمی‌کنند.</p>
 </header>
+<section class="calculator-card quote-calculator shell" aria-labelledby="quote-title">
+  <h2 id="quote-title">با پول شما چقدر بیت‌کوین می‌رسد؟</h2>
+  <p>محاسبه با همان نرخ و هزینه‌های جدول انجام می‌شود. عددی که می‌نویسید به سایت ارسال نمی‌شود. برای دیدن نتیجه، دکمهٔ «محاسبه» را بزنید. با این کار نه سفارشی ثبت می‌شود و نه پولی پرداخت می‌شود.</p>
+  <form id="quote-form" action="/costs" method="get" novalidate>
+    <div class="quote-controls">
+      <div><label for="quote-mode">چه چیزی را وارد می‌کنید؟</label><select id="quote-mode" aria-describedby="quote-help quote-status"><option value="budget_toman" selected>بودجهٔ کل؛ تومان</option><option value="principal_sats">مقدار بیت‌کوین دریافتی؛ ساتوشی</option></select></div>
+      <div><label for="quote-amount">عدد را با واحدی که انتخاب کردید بنویسید</label><input id="quote-amount" type="text" dir="ltr" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="32" aria-describedby="quote-help quote-status"></div>
+      <button id="quote-calculate" class="button" type="submit" disabled>محاسبه</button>
+    </div>
+  </form>
+  <p id="quote-status" class="lookup-status" role="status" aria-live="polite" aria-atomic="true">تا دریافت نرخ، محاسبه در دسترس نیست.</p>
+  <div id="quote-result" class="quote-result" role="region" aria-label="نتیجهٔ محاسبه و ریز هزینه" aria-live="polite" aria-atomic="true" hidden>
+    <p id="quote-result-warning"></p>
+    <p id="quote-result-quantity" class="quote-quantity-summary"></p>
+    <dl class="quote-breakdown">
+      <div><dt>بیت‌کوین دریافتی هر کارت؛ به ساتوشی</dt><dd id="quote-principal" class="numeric-block" dir="ltr"></dd></div>
+      <div><dt>همان مقدار هر کارت؛ به بیت‌کوین</dt><dd id="quote-btc" class="numeric-block" dir="ltr"></dd></div>
+      <div><dt>هزینهٔ شبکهٔ تحویل هر کارت؛ ساتوشی</dt><dd id="quote-network" class="numeric-block" dir="ltr"></dd></div>
+      <div><dt>کارمزد گرداننده؛ ساتوشی</dt><dd id="quote-operator" class="numeric-block" dir="ltr"></dd></div>
+      <div><dt>درآمد گرداننده؛ تومان</dt><dd id="quote-operator-toman" class="numeric-block" dir="ltr"></dd></div>
+      <div><dt>جمع اصل و هزینه‌ها؛ ساتوشی</dt><dd id="quote-total-sats" class="numeric-block" dir="ltr"></dd></div>
+      <div class="quote-payable"><dt>جمع پرداختی؛ تومان</dt><dd id="quote-total-toman" class="numeric-block" dir="ltr"></dd></div>
+      <div><dt>جمع پرداختی؛ ریال</dt><dd id="quote-total-rial" class="numeric-block" dir="ltr"></dd></div>
+    </dl>
+    <div class="quote-group quote-group-card">
+      <h3 class="quote-group-title">گروه ۱ — هزینهٔ تمام‌شدهٔ خرید بیت‌کوین خودمان: ۳٫۵٪</h3>
+      <p>این هزینه روی نرخ بیت‌کوین می‌نشیند و یک‌بار حساب می‌شود؛ سطر ساتوشی جدا ندارد، چون داخل «نرخ تعدیل‌شده» و «هر ساتوشی؛ تومان» دیده می‌شود. روی اصل مبلغ هیچ درصد دیگری جز کارمزد گرداننده نمی‌نشیند.</p>
+    </div>
+    <div class="quote-group quote-group-card">
+      <h3 class="quote-group-title">گروه ۲ — چاپ، مهر و موم، گیره و برچسب NFC (برای هر کارت)</h3>
+      <dl class="quote-breakdown quote-per-card">
+        <div><dt>چاپ، مهر و موم، گیره و برچسب NFC هر کارت؛ ساتوشی</dt><dd id="quote-print-materials" class="numeric-block" dir="ltr"></dd></div>
+      </dl>
+    </div>
+    <div class="quote-group quote-group-order">
+      <h3 class="quote-group-title">گروه ۳ — پست (یک‌بار در سفارش)</h3>
+      <dl class="quote-breakdown quote-per-order">
+        <div><dt>پاکت و پست، یک‌بار در سفارش؛ ساتوشی</dt><dd id="quote-post-total" class="numeric-block" dir="ltr"></dd></div>
+      </dl>
+    </div>
+    <p>گروه پست برای کل سفارش یک‌بار حساب می‌شود، نه برای هر کارت؛ پس با پنج کارت، این عدد پنج برابر نمی‌شود.</p>
+    <dl id="quote-budget-details" class="quote-breakdown" hidden>
+      <div><dt>بودجهٔ کل؛ تومان</dt><dd id="quote-budget" class="numeric-block" dir="ltr"></dd></div>
+      <div><dt>باقی‌ماندهٔ مصرف‌نشده؛ تومان</dt><dd id="quote-remainder" class="numeric-block" dir="ltr"></dd></div>
+    </dl>
+    <p>هزینه‌ها جزو موجودی پاکت نیستند. باقی‌ماندهٔ بودجه هم به بیت‌کوین تبدیل نشده است. حتی با بودجهٔ بیشتر، محاسبه‌گر مقداری بیشتر از سقف کل بیت‌کوین حساب نمی‌کند.</p>
+    <p class="rate-timestamp">زمان دریافت دادهٔ این محاسبه:</p><p id="quote-result-fetched-at" class="ltr-block" dir="ltr"></p>
+  </div>
+  <noscript><div class="callout"><strong>فرم تبدیل بدون جاوااسکریپت کار نمی‌کند.</strong><p>نرخ و هزینه‌ها هم بدون جاوااسکریپت بارگیری نمی‌شوند. روش محاسبه و توضیح گزینه‌ها را در همین صفحه بخوانید یا برای برآورد تازه از <a href="/contact">راه تماس</a> استفاده کنید؛ کلمات بازیابی لازم نیست.</p></div></noscript>
+</section>
 <section id="market-panel" class="market-section shell" aria-labelledby="market-title">
   <h2 id="market-title">نرخ مرجع و جدول برآورد</h2>
   <div id="market-loading" class="market-loading" hidden aria-hidden="true"><span class="bitcoin-loader">₿</span></div>
@@ -17,7 +67,6 @@
   <div id="market-stale" class="callout stale-banner" role="status" hidden><strong>نرخ تازه در دسترس نیست.</strong><p>این جدول از آخرین دادهٔ ذخیره‌شده ساخته شده و ممکن است با بازار فعلی فرق داشته باشد. زمان دریافت را ببینید؛ پیش از پرداخت دوباره قیمت را بررسی کنید.</p></div>
   <fieldset class="calculator-card" aria-describedby="quote-options-help quote-options-status">
     <legend>انتخاب هزینه برای جدول و محاسبه‌گر</legend>
-    <p id="quote-options-help">پیش‌فرض، کارمزد اقتصادی، بدون پست، بدون کیف پول و یک کارت است. هزینهٔ تولید هر کارت شش سنت است: سه سنت مهر مومی، یک سنت کاغذ، یک سنت چاپ و یک سنت گیره. برچسب ان‌اف‌سی روی هر کارت هست و اختیاری نیست؛ همان برچسبی است که با نزدیک کردن گوشی خوانده می‌شود و دوازده سنت هزینه دارد. اگر «پست شود» را تیک بزنید، گروه پست (پاکت و پست) به جمع اضافه می‌شود، چون ارسال انجام می‌شود؛ اگر تیک نزنید، تحویل حضوری است و این گروه صفر می‌ماند. گروه چاپ و مهر همیشه می‌ماند، چون روی خود کارت خرج شده است. اگر «از قبل کیف پول دارم» را انتخاب کنید، نه کارتی چاپ و مهر و برچسب می‌شود و نه چیزی پست می‌شود؛ پس گروه چاپ و مهر و گروه پست هر دو صفر می‌شوند و بیت‌کوین مستقیم به آدرس خودتان می‌رود. سرعت‌ها فقط پیشنهاد شبکه‌اند، نه تضمین زمان تأیید. «تعداد کارت» برای سفارش چند کارتی است: مبلغ داخل هر کارت یکی است، اما گروه پست (پاکت و پست) یک‌بار پرداخت می‌شود.</p>
     <div class="quote-controls">
       <div><label for="quote-speed">کارمزد انتقال</label><select id="quote-speed" aria-describedby="quote-options-help quote-options-status" disabled>
         <option id="quote-speed-economy" value="economy" selected>اقتصادی؛ برآورد کم‌اولویت</option>
@@ -40,63 +89,13 @@
       <div><dt>هزینهٔ برچسب ان‌اف‌سی هر کارت؛ ساتوشی</dt><dd id="quote-tag-cost" dir="ltr"></dd></div>
     </dl>
     <div class="quote-scroll" role="region" aria-label="جدول برآورد هزینهٔ پاکت" tabindex="0">
-      <table class="quote-table">
+      <table id="quote-table" class="quote-table">
         <caption>مقدار بیت‌کوین دریافتی را از جمع پرداختی جدا ببینید. برای ریز هزینه‌ها، جزئیات هر ردیف را باز کنید.</caption>
         <thead><tr><th scope="col">مقدار دریافتی؛ ساتوشی</th><th scope="col">همان مقدار؛ بیت‌کوین</th><th scope="col">جمع پرداختی؛ تومان</th></tr></thead>
         <tbody id="quote-rows"></tbody>
       </table>
     </div>
   </div>
-  <section class="calculator-card quote-calculator" aria-labelledby="quote-title">
-    <h2 id="quote-title">با پول شما چقدر بیت‌کوین می‌رسد؟</h2>
-    <p id="quote-help">دو راه دارید. اگر می‌دانید چقدر می‌خواهید بپردازید، «بودجهٔ کل؛ تومان» را انتخاب کنید. نتیجه می‌گوید پس از کم کردن هزینه‌ها چقدر بیت‌کوین می‌رسد. اگر مقدار بیت‌کوین را می‌دانید، «مقدار بیت‌کوین دریافتی؛ ساتوشی» را انتخاب کنید تا جمع پرداختی را ببینید. این مقدار دریافتی همان «اصل مبلغ خالص» است. فقط ارقام انگلیسی و عدد بدون اعشار بنویسید؛ فاصله، ویرگول یا صفر اضافه در ابتدای عدد نگذارید. حداقل مقدار دریافتی ۵۰۱ ساتوشی و سقف آن معادل ۲۱ میلیون بیت‌کوین است. بودجه حداکثر ۳۲ رقم دارد.</p>
-    <p>محاسبه با همان نرخ و هزینه‌های جدول انجام می‌شود. عددی که می‌نویسید به سایت ارسال نمی‌شود. برای دیدن نتیجه، دکمهٔ «محاسبه» را بزنید. با این کار نه سفارشی ثبت می‌شود و نه پولی پرداخت می‌شود.</p>
-    <form id="quote-form" action="/costs" method="get" novalidate>
-      <div class="quote-controls">
-        <div><label for="quote-mode">چه چیزی را وارد می‌کنید؟</label><select id="quote-mode" aria-describedby="quote-help quote-status"><option value="principal_sats">مقدار بیت‌کوین دریافتی؛ ساتوشی</option><option value="budget_toman">بودجهٔ کل؛ تومان</option></select></div>
-        <div><label for="quote-amount">عدد را با واحدی که انتخاب کردید بنویسید</label><input id="quote-amount" type="text" dir="ltr" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="32" aria-describedby="quote-help quote-status"></div>
-        <button id="quote-calculate" class="button" type="submit" disabled>محاسبه</button>
-      </div>
-    </form>
-    <p id="quote-status" class="lookup-status" role="status" aria-live="polite" aria-atomic="true">تا دریافت نرخ، محاسبه در دسترس نیست.</p>
-    <div id="quote-result" class="quote-result" role="region" aria-label="نتیجهٔ محاسبه و ریز هزینه" aria-live="polite" aria-atomic="true" hidden>
-      <p id="quote-result-warning"></p>
-      <p id="quote-result-quantity" class="quote-quantity-summary"></p>
-      <dl class="quote-breakdown">
-        <div><dt>بیت‌کوین دریافتی هر کارت؛ به ساتوشی</dt><dd id="quote-principal" class="numeric-block" dir="ltr"></dd></div>
-        <div><dt>همان مقدار هر کارت؛ به بیت‌کوین</dt><dd id="quote-btc" class="numeric-block" dir="ltr"></dd></div>
-        <div><dt>هزینهٔ شبکهٔ تحویل هر کارت؛ ساتوشی</dt><dd id="quote-network" class="numeric-block" dir="ltr"></dd></div>
-        <div><dt>کارمزد گرداننده؛ ساتوشی</dt><dd id="quote-operator" class="numeric-block" dir="ltr"></dd></div>
-        <div><dt>درآمد گرداننده؛ تومان</dt><dd id="quote-operator-toman" class="numeric-block" dir="ltr"></dd></div>
-        <div><dt>جمع اصل و هزینه‌ها؛ ساتوشی</dt><dd id="quote-total-sats" class="numeric-block" dir="ltr"></dd></div>
-        <div class="quote-payable"><dt>جمع پرداختی؛ تومان</dt><dd id="quote-total-toman" class="numeric-block" dir="ltr"></dd></div>
-        <div><dt>جمع پرداختی؛ ریال</dt><dd id="quote-total-rial" class="numeric-block" dir="ltr"></dd></div>
-      </dl>
-      <div class="quote-group quote-group-card">
-        <h3 class="quote-group-title">گروه ۱ — هزینهٔ تمام‌شدهٔ خرید بیت‌کوین خودمان: ۳٫۵٪</h3>
-        <p>این هزینه روی نرخ بیت‌کوین می‌نشیند و یک‌بار حساب می‌شود؛ سطر ساتوشی جدا ندارد، چون داخل «نرخ تعدیل‌شده» و «هر ساتوشی؛ تومان» دیده می‌شود. روی اصل مبلغ هیچ درصد دیگری جز کارمزد گرداننده نمی‌نشیند.</p>
-      </div>
-      <div class="quote-group quote-group-card">
-        <h3 class="quote-group-title">گروه ۲ — چاپ، مهر و موم، گیره و برچسب NFC (برای هر کارت)</h3>
-        <dl class="quote-breakdown quote-per-card">
-          <div><dt>چاپ، مهر و موم، گیره و برچسب NFC هر کارت؛ ساتوشی</dt><dd id="quote-print-materials" class="numeric-block" dir="ltr"></dd></div>
-        </dl>
-      </div>
-      <div class="quote-group quote-group-order">
-        <h3 class="quote-group-title">گروه ۳ — پست (یک‌بار در سفارش)</h3>
-        <dl class="quote-breakdown quote-per-order">
-          <div><dt>پاکت و پست، یک‌بار در سفارش؛ ساتوشی</dt><dd id="quote-post-total" class="numeric-block" dir="ltr"></dd></div>
-        </dl>
-      </div>
-      <p>گروه پست برای کل سفارش یک‌بار حساب می‌شود، نه برای هر کارت؛ پس با پنج کارت، این عدد پنج برابر نمی‌شود.</p>
-      <dl id="quote-budget-details" class="quote-breakdown" hidden>
-        <div><dt>بودجهٔ کل؛ تومان</dt><dd id="quote-budget" class="numeric-block" dir="ltr"></dd></div>
-        <div><dt>باقی‌ماندهٔ مصرف‌نشده؛ تومان</dt><dd id="quote-remainder" class="numeric-block" dir="ltr"></dd></div>
-      </dl>
-      <p>هزینه‌ها جزو موجودی پاکت نیستند. باقی‌ماندهٔ بودجه هم به بیت‌کوین تبدیل نشده است. حتی با بودجهٔ بیشتر، محاسبه‌گر مقداری بیشتر از سقف کل بیت‌کوین حساب نمی‌کند.</p>
-      <p class="rate-timestamp">زمان دریافت دادهٔ این محاسبه:</p><p id="quote-result-fetched-at" class="ltr-block" dir="ltr"></p>
-    </div>
-  </section>
   <noscript><div class="callout"><strong>جدول زنده و محاسبه‌گر هزینه بدون جاوااسکریپت بارگیری نمی‌شوند.</strong><p>هیچ نرخ جایگزین یا صفر فرض نمی‌کنیم. روش محاسبه را پایین بخوانید و برای برآورد تازه از <a href="/contact">راه تماس</a> استفاده کنید؛ کلمات بازیابی لازم نیست.</p></div></noscript>
 </section>
 <section class="shell payment-next" aria-label="مرحلهٔ پرداخت">
@@ -131,6 +130,11 @@
     <a class="technical-label" dir="ltr" href="https://mempool.space/api/v1/fees/recommended" target="_blank" rel="noopener noreferrer">https://mempool.space/api/v1/fees/recommended</a>
     <p>مرورگر فقط یک بار از سرور همین سایت داده می‌گیرد؛ جدول به‌طور خودکار تازه نمی‌شود. برای درخواست دوباره صفحه را بازخوانی کنید. سرویس خارجی تنها با باز کردن پیوند اختیاری شما در مرورگر باز می‌شود.</p>
   </section>
+</section>
+<section class="cost-explanation shell prose" aria-labelledby="controls-help-title">
+  <h2 id="controls-help-title">راهنمای گزینه‌های هزینه و فرم تبدیل</h2>
+  <p id="quote-options-help">پیش‌فرض، کارمزد اقتصادی، بدون پست، بدون کیف پول و یک کارت است. هزینهٔ تولید هر کارت شش سنت است: سه سنت مهر مومی، یک سنت کاغذ، یک سنت چاپ و یک سنت گیره. برچسب ان‌اف‌سی روی هر کارت هست و اختیاری نیست؛ همان برچسبی است که با نزدیک کردن گوشی خوانده می‌شود و دوازده سنت هزینه دارد. اگر «پست شود» را تیک بزنید، گروه پست (پاکت و پست) به جمع اضافه می‌شود، چون ارسال انجام می‌شود؛ اگر تیک نزنید، تحویل حضوری است و این گروه صفر می‌ماند. گروه چاپ و مهر همیشه می‌ماند، چون روی خود کارت خرج شده است. اگر «از قبل کیف پول دارم» را انتخاب کنید، نه کارتی چاپ و مهر و برچسب می‌شود و نه چیزی پست می‌شود؛ پس گروه چاپ و مهر و گروه پست هر دو صفر می‌شوند و بیت‌کوین مستقیم به آدرس خودتان می‌رود. سرعت‌ها فقط پیشنهاد شبکه‌اند، نه تضمین زمان تأیید. «تعداد کارت» برای سفارش چند کارتی است: مبلغ داخل هر کارت یکی است، اما گروه پست (پاکت و پست) یک‌بار پرداخت می‌شود.</p>
+  <p id="quote-help">دو راه دارید. اگر می‌دانید چقدر می‌خواهید بپردازید، «بودجهٔ کل؛ تومان» را انتخاب کنید. نتیجه می‌گوید پس از کم کردن هزینه‌ها چقدر بیت‌کوین می‌رسد. اگر مقدار بیت‌کوین را می‌دانید، «مقدار بیت‌کوین دریافتی؛ ساتوشی» را انتخاب کنید تا جمع پرداختی را ببینید. این مقدار دریافتی همان «اصل مبلغ خالص» است. فقط ارقام انگلیسی و عدد بدون اعشار بنویسید؛ فاصله، ویرگول یا صفر اضافه در ابتدای عدد نگذارید. حداقل مقدار دریافتی ۵۰۱ ساتوشی و سقف آن معادل ۲۱ میلیون بیت‌کوین است. بودجه حداکثر ۳۲ رقم دارد.</p>
 </section>
 <section class="article-end shell"><p>نسبت بیت‌کوین و ساتوشی ثابت است؛ قیمت تومانی ثابت نیست.</p><a class="text-link" href="/guide#satoshi">توضیح ساتوشی در راهنما <span aria-hidden="true">←</span></a></section>
 {% endblock %}

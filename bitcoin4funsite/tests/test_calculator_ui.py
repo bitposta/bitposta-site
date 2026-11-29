@@ -73,6 +73,40 @@ assert.equal(ids['market-status'].dataset.state,'error');
         self.assertIn('گیره', source)
         self.assertNotIn('۰٫۱۸', source)
 
+    def test_costs_page_leads_with_the_toman_converter_and_trails_the_help_text(self):
+        """The buyer converts first, then sees the rate table, then pays, then reads why."""
+        source = self.render("costs.html")
+        document = Document(source)
+        order = ['id="quote-form"', 'id="quote-table"', 'id="payment-details"',
+                 'id="formula-title"', 'id="controls-help-title"',
+                 'id="quote-options-help"', 'id="quote-help"']
+        missing = [marker for marker in order if marker not in source]
+        self.assertEqual(missing, [], f"Markers absent from the page: {missing}")
+        positions = {marker: source.index(marker) for marker in order}
+        self.assertEqual(list(positions.values()), sorted(positions.values()),
+                         f"Page order drifted: {positions}")
+        # calculator.js returns early without this id, so the form would be inert.
+        self.assertIn('id="market-panel"', source)
+        # The help text moved without being rewritten: pin what must survive the move.
+        moved = source.split('id="controls-help-title"', 1)[1].split("</section>", 1)[0]
+        for phrase in ("با نزدیک کردن گوشی خوانده می‌شود", "تحویل حضوری است",
+                       "اصل مبلغ خالص", "بودجه حداکثر ۳۲ رقم دارد"):
+            self.assertIn(phrase, moved)
+        # Toman is what the buyer knows, so it is both the first option and the default.
+        modes = [(attrs.get("value"), "selected" in attrs) for tag, attrs in document.elements
+                 if tag == "option" and attrs.get("value") in ("principal_sats", "budget_toman")]
+        self.assertEqual(modes, [("budget_toman", True), ("principal_sats", False)])
+        # Every control still points at the description that belongs to it.
+        for control, hint in (("quote-amount", "quote-help"), ("quote-speed", "quote-options-help"),
+                              ("quote-quantity", "quote-options-help"),
+                              ("quote-post", "quote-options-help"),
+                              ("quote-has-wallet", "quote-options-help")):
+            self.assertIn(hint, document.by_id(control)["aria-describedby"].split())
+        ids = {attrs["id"] for _, attrs in document.elements if "id" in attrs}
+        described = [hint for _, attrs in document.elements
+                     for hint in attrs.get("aria-describedby", "").split()]
+        self.assertEqual([hint for hint in described if hint not in ids], [])
+
     def test_market_loading_indicator_settles_on_success_and_failure(self):
         self.run_script(r'''
 for (const fails of [false,true]) {

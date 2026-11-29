@@ -313,6 +313,8 @@
   };
   amount.addEventListener("input", invalidate);
   mode.addEventListener("change", invalidate);
+  // The card count sits below the result now, so a stale figure must clear too.
+  quantityInput?.addEventListener("input", invalidate);
 
   function selectQuote() {
     clearResult();
