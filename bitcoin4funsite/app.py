@@ -354,7 +354,13 @@ def create_app(config=None):
         # Keep same-origin metadata for the contact form, never for external links.
         response.headers['Referrer-Policy'] = 'same-origin' if request.endpoint == 'contact' else 'no-referrer'
         response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=(), payment=()'
-        response.headers['Cross-Origin-Resource-Policy'] = 'same-origin'
+        # Our own static assets are public and must stay embeddable from the OTHER
+        # project host: image_url is restricted to bitposta.com / btc.saeb.id.ir, and
+        # those are different sites, so a same-origin CORP on /static/ made the
+        # wallet image on the lookup page fail as a cross-origin resource. Documents
+        # and API bodies keep same-origin: nothing outside may embed or read them.
+        response.headers['Cross-Origin-Resource-Policy'] = (
+            'cross-origin' if request.endpoint == 'static' else 'same-origin')
         if not request.path.startswith('/static/'):
             response.headers['Cache-Control'] = 'no-store'
         if (request.path.startswith('/api/')
