@@ -98,7 +98,9 @@ published together or not at all, and the `site.url` host must match `site_key`
 proof of authenticity or a balance. They are never read from the private contact
 columns, and a value that fails sanitization (control/format/bidi characters,
 non-https, userinfo or port, or — for `site_url`/`image_url` only — a host outside
-the allowlist) is dropped rather than shown.
+the allowlist) is dropped rather than shown. The rejection applies to the whole
+value: because Persian ZWNJ (U+200C) counts as a format character, a note or
+label containing one is dropped entirely instead of being partially cleaned.
 
 `links` is an optional flat map of short seller-chosen labels to contact routes —
 social accounts, email and phone. Rules: at most 20 entries; each label is either

@@ -290,7 +290,10 @@ assuming an old image reads new state. Any operational upgrade/migration needs
 fresh permission; this change was tested only with disposable local state.
 
 Only guide-inner-example.png and guide-outer-example.png are public guide
-illustrations. The inner card keeps its original design while all twelve words
+illustrations. farazsms.com.png is the seller banner published through the
+optional public metadata `image_url` (`https://bitposta.com/static/farazsms.com.png`);
+it carries brand text only, no serial, address, QR or recovery data. The inner
+card keeps its original design while all twelve words
 and the entire recovery QR are covered. The owner-authorized outer card retains
 public address/QR/serial pixels and has a no-deposit caption; do not describe
 its public codes as nonfunctional. Both PNGs have no source metadata. User originals
@@ -399,6 +402,30 @@ existing Compose override bytes, then update only its web image pin. Do not
 modify credentials, state, database grants or shared Caddy. Compare every
 runtime source/asset hash and test public HTTPS pages after recreation. Restore
 the exact previous override and recreate only web if verification fails.
+
+Verified asset-overlay recipe (single static file, 2026-12-02): the serving
+image is pinned by digest only, and `FROM sha256:…` makes the builder resolve
+that value as a registry reference and fail with 401. Tag the local digest
+first, then build against it without pulling:
+
+```sh
+docker tag <serving-digest> bitcoin4fun:serving-active
+DOCKER_BUILDKIT=0 docker build --pull=false -t bitcoin4fun:asset-<ts> -f <release>/Dockerfile <release>
+```
+
+with the overlay Dockerfile being `FROM bitcoin4fun:serving-active`,
+`COPY runtime/ /app/`, `USER 1000:1000`. Before activation require:
+`diff -rq` against the active release lists only the new asset; the `app.py`
+hash equals the running container's; and the static file count grows by exactly
+the number of added files. Then rewrite the single `image:` line in
+compose.override.yaml (keeping a timestamped copy of the old bytes) and run
+`docker compose up -d --no-deps web`. Confirm container health, the new asset
+over both the loopback listener and public HTTPS, and the page that references
+it. Faraz SMS banner release: image
+`sha256:5030d99e3f9a1471175a00fcb0db8587f713a2b649c6728928ac39b86e05779c`,
+release dir `releases/site-6d70054-farazsms-20261202-230940`; rollback is
+restoring `compose.override.yaml.pre-farazsms-20261202-230940` and recreating
+web only.
 
 Run the unit/UI suite, database privilege negative tests and live browser tests.
 Inspect browser request URLs to prove all automatic assets/API/QR/font loads
