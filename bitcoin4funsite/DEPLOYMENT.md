@@ -433,6 +433,20 @@ release dir `releases/site-6d70054-farazsms-20261202-230940`; rollback is
 restoring `compose.override.yaml.pre-farazsms-20261202-230940` and recreating
 web only.
 
+BlueWallet guide release (2026-12-10), same overlay recipe: commit
+`0c4be3894233ece7fa444c88a504281ec6fe29e4`, release dir
+`releases/site-0c4be38-bluewallet-20261210-212016`, image
+`sha256:54a9382f861aa6cf09073c4e3e3b450fd6b269b64b7ad4f1e6b2c5c6a7b56666` built
+`FROM bitcoin4fun:farazsms-20261202-230940` (the then-serving digest) with
+`COPY runtime/ /app/`. Compared with the running container it added exactly
+`static/bw1.jpg`, `static/bw2.jpg`, `static/bw3.jpg` and `templates/bluewallet.html`
+and changed exactly `app.py`, `static/site.css`, `templates/base.html` and
+`templates/guide.html`; no file disappeared, and all 45 released files are
+byte-identical inside the recreated container. Rollback is restoring
+`compose.override.yaml.pre-bluewallet-20261210-212016` and recreating web only.
+Note that this host cannot reach its own public name (hairpin), so public
+verification ran from a separate machine.
+
 Run the unit/UI suite, database privilege negative tests and live browser tests.
 Inspect browser request URLs to prove all automatic assets/API/QR/font loads
 are same-origin. Verify a synthetic public fixture only within a temporary
