@@ -11,7 +11,7 @@ from unittest.mock import Mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-PUBLIC_PAGES = ('/', '/guide', '/security', '/terms', '/download', '/costs')
+PUBLIC_PAGES = ('/', '/guide', '/security', '/terms', '/download', '/costs', '/bluewallet')
 SERVER_DEPENDENT = ('/lookup', '/contact', '/api/', '/s/')
 
 

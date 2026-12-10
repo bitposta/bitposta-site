@@ -39,6 +39,9 @@ mean a live PostgreSQL-backed lookup works without reaching this server.
   not database readiness.
 - Public JSON: /api/wallets/SERIAL, local QR: /api/wallets/SERIAL/qr.svg.
 - Direct pages: /s/SERIAL and /SERIAL, including go.btc4.fun/SERIAL.
+- Static informational page: /bluewallet (the three-step BlueWallet guide). Its
+  two store QR images are encoded per request from the constants in app.py, so the
+  code and the link beside it cannot drift; nothing is fetched or stored.
 - No wallet authentication, serial listing or wallet write endpoint. Serial-address mapping
   is deliberately public; serials are not passwords or proof of ownership.
 
@@ -289,8 +292,11 @@ history automatically: require a separate approved rollback plan rather than
 assuming an old image reads new state. Any operational upgrade/migration needs
 fresh permission; this change was tested only with disposable local state.
 
-Only guide-inner-example.png and guide-outer-example.png are public guide
-illustrations. farazsms.com.png is the seller banner published through the
+Only guide-inner-example.png, guide-outer-example.png and the three BlueWallet
+screenshots (bw1.jpg, bw2.jpg, bw3.jpg - app screens, no serial, address, QR or
+recovery data) are public guide illustrations. The screenshots are static files, so
+they reach the server only with a rebuilt and redeployed image; copying them onto
+the host does not publish them. farazsms.com.png is the seller banner published through the
 optional public metadata `image_url` (`https://bitposta.com/static/farazsms.com.png`);
 it carries brand text only, no serial, address, QR or recovery data. The inner
 card keeps its original design while all twelve words

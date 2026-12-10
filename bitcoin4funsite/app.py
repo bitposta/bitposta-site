@@ -38,6 +38,13 @@ SERIAL_RE = re.compile(SERIAL_PATTERN)
 
 # Allowed hosts for the optional public site/image URLs (must mirror the generator).
 PUBLIC_URL_HOSTS = frozenset({'bitposta.com', 'btc.saeb.id.ir'})
+
+# The official BlueWallet store listings. Verified against both stores: the Play
+# id resolves to "BlueWallet Bitcoin Wallet" and the App Store id to "BlueWallet -
+# Bitcoin wallet". The site only ever points at the stores, never at an APK: a
+# wallet binary handed around out of band is exactly how a seed gets stolen.
+BLUEWALLET_ANDROID = 'https://play.google.com/store/apps/details?id=io.bluewallet.bluewallet'
+BLUEWALLET_IOS = 'https://apps.apple.com/us/app/bluewallet-bitcoin-wallet/id1376878040'
 SITE_KEY_RE = re.compile(r'[A-Za-z0-9._-]{1,64}')
 _URL_RE = re.compile(r'https://[^\s/]+(?:/[^\s]*)?')
 # Control/format characters: same admission rule as contact text, plus bidi marks.
@@ -261,6 +268,7 @@ def create_app(config=None):
             '/download': 'https://bitposta.com/download',
             '/costs': 'https://bitposta.com/costs',
             '/aml': 'https://bitposta.com/aml',
+            '/bluewallet': 'https://bitposta.com/bluewallet',
         }
         # Structured data is built from the SAME fixed allowlist so a crawler
         # never reads a Host-derived origin. Both blocks are emitted on every
@@ -273,6 +281,7 @@ def create_app(config=None):
             '/download': ('مقاله', 'برنامهٔ اندروید برای خواندن برچسب پاکت'),
             '/costs': ('مقاله', 'هزینه‌های شفاف کیف پول کاغذی بیت‌کوین'),
             '/aml': ('مقاله', 'سقف واریز و پول‌شویی در کیف پول کاغذی'),
+            '/bluewallet': ('مقاله', 'آموزش اتصال پاکت به کیف پول BlueWallet'),
         }
         canonical = canonical_paths.get(request.path)
         structured = []
@@ -389,6 +398,24 @@ def create_app(config=None):
     def download():
         return render_template('download.html')
 
+    @app.get('/bluewallet')
+    def bluewallet():
+        """The step-by-step BlueWallet guide, with both store links and their QR.
+
+        The QR is generated here, not shipped as a static image: it has to stay
+        byte-identical to the link printed beside it, and one source of truth
+        cannot drift. SvgPathImage is a plain path element, so the security
+        headers stay as they are - no script, no external fetch.
+        """
+        images = {}
+        for key, url in (('android', BLUEWALLET_ANDROID), ('ios', BLUEWALLET_IOS)):
+            image = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, border=2)
+            output = io.BytesIO()
+            image.save(output)
+            images[key + '_qr'] = output.getvalue().decode('utf-8')
+        return render_template('bluewallet.html', android_url=BLUEWALLET_ANDROID,
+                               ios_url=BLUEWALLET_IOS, **images)
+
     @app.get('/terms')
     @app.get('/t')
     def terms():
@@ -409,7 +436,8 @@ def create_app(config=None):
 
     @app.get('/sitemap.xml')
     def sitemap():
-        pages = ('/', '/guide', '/security', '/terms', '/download', '/costs', '/aml')
+        pages = ('/', '/guide', '/security', '/terms', '/download', '/costs', '/aml',
+                 '/bluewallet')
         body = ''.join(f'<url><loc>https://bitposta.com{path}</loc></url>' for path in pages)
         return Response('<?xml version="1.0" encoding="UTF-8"?>'
                         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'

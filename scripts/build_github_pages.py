@@ -65,7 +65,7 @@ PAGES = (
     ("/terms", "terms.html", Path("terms/index.html"), "https://bitposta.com/terms"),
     ("/download", "download.html", Path("download/index.html"), "https://bitposta.com/download"),
 )
-DYNAMIC_ROUTE_PREFIXES = ("/costs", "/contact", "/lookup", "/api", "/aml")
+DYNAMIC_ROUTE_PREFIXES = ("/costs", "/contact", "/lookup", "/api", "/aml", "/bluewallet")
 
 # The mirror is noindex, but an empty JSON-LD block is still wrong markup. Keep
 # this in step with app.py's seo_context: same fixed origin, same node shape.

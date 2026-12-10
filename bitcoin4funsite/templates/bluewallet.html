@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% set page = 'bluewallet' %}
+{% block meta_description %}آموزش اتصال پاکت به کیف پول BlueWallet در سه قدم تصویری: زدن «هم‌اکنون اضافه کن»، انتخاب «واردکردن کیف پول» و اسکن QR پشت یا داخل پاکت؛ همراه پیوند و کد تصویری دریافت برنامه برای اندروید و آیفون.{% endblock %}
+{% block title %}آموزش اتصال به BlueWallet با سه تصویر | بیت‌کوین برای سرگرمی{% endblock %}
+{% block og_title %}آموزش اتصال پاکت به BlueWallet | بیت‌پستا{% endblock %}
+{% block og_description %}سه قدم تصویری برای دیدن واریزی‌ها و برداشتن پول از پاکت با BlueWallet، و پیوند دریافت برنامه برای اندروید و آیفون.{% endblock %}
+{% block content %}
+<header class="page-heading shell">
+  <a class="breadcrumb" href="/">خانه <span aria-hidden="true">/</span> راهنمای پاکت</a>
+  <p class="eyebrow">سه قدم، سه تصویر</p>
+  <h1>اتصال پاکت به BlueWallet</h1>
+  <p class="page-deck">
+    BlueWallet یک کیف پول سادهٔ بیت‌کوین است. با آن می‌توانید واریزی‌های پاکت را ببینید و پول را بردارید. هیچ‌جا از شما خواسته نمی‌شود کلمات بازیابی را در سایتی وارد کنید؛ فقط داخل خود برنامه اسکن می‌شود.
+  </p>
+</header>
+
+<div class="reading-layout shell">
+  <aside class="contents">
+    <span class="contents-label">در این صفحه</span>
+    <nav aria-label="فهرست آموزش اتصال به BlueWallet">
+      <a href="#step-1">قدم یک: افزودن کیف پول</a>
+      <a href="#step-2">قدم دو: واردکردن کیف پول</a>
+      <a href="#step-3">قدم سه: اسکن</a>
+      <a href="#which-code">کدام QR برای چه کاری است</a>
+      <a href="#download">دریافت برنامه</a>
+    </nav>
+    <p>QR داخل پاکت کلید پول است. آن را در هیچ سایت، پیام یا فرمی وارد نکنید.</p>
+  </aside>
+
+  <article class="prose">
+    <section id="step-1">
+      <p class="step-label">قدم یک</p>
+      <h2>«هم‌اکنون اضافه کن» را بزنید.</h2>
+      <p>برنامه را باز کنید. اگر هنوز کیف پولی در آن نساخته‌اید، صفحهٔ اول یک کارت ساده با دکمهٔ آبی نشان می‌دهد. همان دکمه را بزنید.</p>
+      <figure class="shot">
+        <img src="/static/bw1.jpg" width="1080" height="687" loading="lazy" alt="صفحهٔ اول BlueWallet با دکمهٔ آبی «هم‌اکنون اضافه کن»">
+        <figcaption>صفحهٔ اول برنامه پیش از ساختن کیف پول.</figcaption>
+      </figure>
+    </section>
+
+    <section id="step-2">
+      <p class="step-label">قدم دو</p>
+      <h2>«واردکردن کیف پول» را بزنید.</h2>
+      <p>صفحهٔ ساختن کیف پول باز می‌شود. پایین همین صفحه، گزینهٔ «واردکردن کیف پول» هست. آن را بزنید. اسمها ممکن است در نسخه‌های مختلف کمی فرق کند؛ چیزی که دنبالش هستید همان گزینهٔ واردکردن یا بازیابی است.</p>
+      <figure class="shot">
+        <img src="/static/bw2.jpg" width="1080" height="1063" loading="lazy" alt="صفحهٔ افزودن کیف پول در BlueWallet با گزینهٔ «واردکردن کیف پول» در پایین">
+        <figcaption>گزینهٔ واردکردن، پایین صفحهٔ نوع کیف پول است.</figcaption>
+      </figure>
+    </section>
+
+    <section id="step-3">
+      <p class="step-label">قدم سه</p>
+      <h2>«اسکن» را بزنید.</h2>
+      <p>یک کادر واردکردن باز می‌شود که داخلش سه دکمهٔ کوچک دارد. «اسکن» را بزنید و دوربین را روی QR بگیرید. برنامه خودش می‌فهمد که کدام QR را گرفته‌اید و کیف پول را می‌سازد.</p>
+      <figure class="shot">
+        <img src="/static/bw3.jpg" width="1080" height="1158" loading="lazy" alt="صفحهٔ واردکردن در BlueWallet با دکمهٔ «اسکن» در کادر متن">
+        <figcaption>دکمهٔ «اسکن» داخل کادر واردکردن است.</figcaption>
+      </figure>
+    </section>
+
+    <section id="which-code">
+      <p class="step-label">تفاوت دو کد</p>
+      <h2>کدام QR برای چه کاری است؟</h2>
+      <ul>
+        <li><strong>QR پشت پاکت (آدرس حساب):</strong> برای دیدن واریزی‌ها و دریافت پول. با این کد فقط تماشا می‌کنید؛ کسی که آن را ببیند نمی‌تواند پول را بردارد. دادنش به دیگران هم بی‌خطر است.</li>
+        <li><strong>QR داخل پاکت (کلمات بازیابی):</strong> برای برداشتن و فرستادن پول. این کد کلید کیف پول است؛ هر کس آن را داشته باشد می‌تواند پول را بردارد. فقط داخل خود کیف پول اسکن کنید، نه در سایت و نه در پیام‌رسان.</li>
+        <li><strong>QR استعلام:</strong> صفحهٔ همان پاکت را در همین سایت باز می‌کند.</li>
+      </ul>
+      <div class="callout">
+        <strong>هیچ سایتی، از جمله همین سایت، برای برداشتن پول به کلمات بازیابی نیاز ندارد.</strong>
+        <p>اگر جایی از شما کلمات بازیابی خواست، همان‌جا را ببندید. فهرست هشدارهای کامل در <a href="/security">راهنمای امنیت پاکت</a> آمده است.</p>
+      </div>
+    </section>
+
+    <section id="download">
+      <p class="step-label">دریافت برنامه</p>
+      <h2>BlueWallet را از فروشگاه رسمی بگیرید.</h2>
+      <p>برنامه را فقط از فروشگاه رسمی گوشی خودتان نصب کنید و پیش از نصب، نام سازنده را در همان صفحه ببینید. فایل نصب از پیام افراد ناشناس نگیرید.</p>
+      <div class="store-pair">
+        <div class="store-card">
+          <a class="store-qr" href="{{ android_url }}" target="_blank" rel="noopener noreferrer">
+            {{ android_qr|safe }}
+            <span class="sr-only">کد تصویری صفحهٔ BlueWallet در گوگل‌پلی؛ در زبانهٔ جدید باز می‌شود</span>
+          </a>
+          <p class="store-name">اندروید (Google Play)</p>
+          <a class="button" href="{{ android_url }}" target="_blank" rel="noopener noreferrer">گوگل‌پلی <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="store-card">
+          <a class="store-qr" href="{{ ios_url }}" target="_blank" rel="noopener noreferrer">
+            {{ ios_qr|safe }}
+            <span class="sr-only">کد تصویری صفحهٔ BlueWallet در اپ‌استور؛ در زبانهٔ جدید باز می‌شود</span>
+          </a>
+          <p class="store-name">آیفون (App Store)</p>
+          <a class="button" href="{{ ios_url }}" target="_blank" rel="noopener noreferrer">اپ‌استور <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <details>
+        <summary>اگر کد تصویری را نمی‌توانید اسکن کنید</summary>
+        <p class="technical-label" dir="ltr" lang="en">{{ android_url }}</p>
+        <p class="technical-label" dir="ltr" lang="en">{{ ios_url }}</p>
+      </details>
+      <p>BlueWallet یک برنامهٔ مستقل و خارج از این پروژه است. در دسترس بودن، امنیت و تغییرات آن به ما مربوط نیست؛ همین‌طور پشتیبانی از آن با سازندهٔ برنامه است.</p>
+      <a class="text-link" href="/guide">راهنمای کامل پاکت و بازیابی <span aria-hidden="true">←</span></a>
+    </section>
+  </article>
+</div>
+<section class="article-end shell">
+  <p>برای دیدن آدرس عمومی پاکت، لازم نیست پاکت را باز کنید.</p>
+  <a class="button" href="/lookup">استعلام شمارهٔ سریال <span aria-hidden="true">←</span></a>
+</section>
+{% endblock %}

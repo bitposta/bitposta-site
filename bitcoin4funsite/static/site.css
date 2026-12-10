@@ -98,3 +98,14 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}.quote-
 .secondary-button{min-height:44px}
 .explorer-link{display:inline-flex;align-items:center;min-height:44px}
 @media(max-width:700px){.balance-panel{padding:14px}.balance-panel .balance-value{font-size:1.25rem}.lookup-field{margin-bottom:20px}.lookup-controls .button,.lookup-controls .secondary-button{width:100%;justify-content:center}}
+
+/* BlueWallet guide: the three app screenshots and the two store codes. */
+.shot{margin:26px 0;padding:0}
+.shot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--soft)}
+.shot figcaption{font-size:.8rem;color:var(--muted);margin-top:10px}
+.store-pair{display:flex;flex-wrap:wrap;gap:20px;margin-block:26px}
+.store-card{flex:1 1 200px;max-width:260px;text-align:center;border:1px solid var(--line);border-radius:var(--radius);padding:20px;background:var(--white)}
+.store-qr{display:block;width:150px;max-width:100%;margin:0 auto 14px}
+.store-qr svg{display:block;width:100%;height:auto}
+.store-name{font-size:.88rem;color:var(--muted);margin-bottom:14px!important}
+@media(max-width:700px){.store-card{max-width:none}}
