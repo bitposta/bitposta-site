@@ -220,7 +220,7 @@
 
 منبع قیمت با احراز هویت و دو کلید عمومی نرخ:
 
-https://portal.swapwallet.app/api/v1/market/prices
+https://swapwallet.app/api/v1/market/prices
 
     BTC/IRT
     USDT/IRT

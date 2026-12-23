@@ -289,7 +289,7 @@ assert.equal(requests.length,1);
         self.assertIn('id="quote-rows"', source)
         self.assertIn("<noscript>", source)
         self.assertIn("/static/calculator.js", source)
-        self.assertIn("https://portal.swapwallet.app/api/v1/market/prices", source)
+        self.assertIn("https://swapwallet.app/api/v1/market/prices", source)
         self.assertIn("https://mempool.space/api/v1/fees/recommended", source)
         home = self.render("index.html")
         self.assertIn('href="/costs"', home)
@@ -1163,7 +1163,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const all=root=>{const found=[];const walk=node=>{found.push(node);node.children.forEach(walk);};walk(root);return found;};
 const edit=async(id,value)=>{ids[id].value=value; await ids[id].emit('input');};
 const marketFixture=()=>({status:'fresh',fetched_at:'2026-10-30T10:00:00+00:00',
-  source:{prices:'https://portal.swapwallet.app/api/v1/market/prices',fees:'https://mempool.space/api/v1/fees/recommended'},
+  source:{prices:'https://swapwallet.app/api/v1/market/prices',fees:'https://mempool.space/api/v1/fees/recommended'},
   raw_rates:{btc_toman:'10000000000',usdt_toman:'100000'},
   rates:{btc_toman:'10350000000',usdt_toman:'100000',satoshi_toman:'103.5'},
   assumptions:{exchange_fee_percent:'3.5',operator_fee_percent:'5',materials_usd:'0.06',clip_usd:'0.01',envelope_usd:'0.06',post_usd:'0.75',tag_usd:'0.12',seal_usd:'0.03',paper_usd:'0.01',print_usd:'0.01',transaction_vbytes:141,by_post:false,has_wallet:false,network_fee_rate:'1'},
