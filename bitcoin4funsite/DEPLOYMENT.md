@@ -335,6 +335,42 @@ parity evidence. Preserve DB, volumes, secrets and shared proxy. Local synthetic
 checks are not a successful live-provider inquiry or proof of deployed parity.
 See `../docs/serial-balance.fa.md` for request/error examples and verification.
 
+## Optional audio URL (`audio_url`) deployment
+
+The lookup page may render an optional per-wallet mp3. The column is
+`audio_url` (TEXT DEFAULT NULL) in `public.wallets`; the site SELECT reads eight
+columns (`serial, address, public_notes, site_key, site_url, image_url,
+audio_url, public_links`) and fails closed on every lookup until the column
+exists. Migrate BEFORE the new image is activated, as the `nextcloud` role in
+the `nextcloud-aio-database` container:
+
+```sql
+BEGIN;
+SET LOCAL lock_timeout = '3s';
+ALTER TABLE public.wallets ADD COLUMN IF NOT EXISTS audio_url TEXT DEFAULT NULL;
+GRANT SELECT (audio_url) ON public.wallets TO bitcoin4fun_web_ro;
+COMMIT;
+```
+
+Verify `information_schema.columns`, the column grant, that
+`has_table_privilege(..., 'INSERT'/'UPDATE'/'DELETE')` stay false, and that the
+row count is unchanged. `btc_db.py migrate-public` in the generator adds the
+same column on SQLite or PostgreSQL.
+
+The value uses the `image_url` allowlist: https only on `bitposta.com` or
+`btc.saeb.id.ir` (plus `public_url_hosts` in the generator config). The mp3
+itself must live in the site `static/` directory and is served as
+`https://bitposta.com/static/<file>.mp3`; like any static asset it reaches the
+server only with a rebuilt image. The CSP header adds `media-src 'self'
+https://bitposta.com https://btc.saeb.id.ir`. The page renders `<audio controls>`
+and attempts to start it; browsers block audible autoplay without a user gesture,
+so the page falls back to a «پخش آهنگ» button and retries on the first tap or
+keypress. The Android app accepts `audio_url` in `public` and ignores it (no
+playback); builds older than that change reject it as an unknown key.
+
+Rollback of the release restores the previous `compose.override.yaml` copy; the
+additive column and grant are harmless to the previous image.
+
 ## RPi installation and shared Caddy
 
 Application root: /home/saeb/bitcoin4fun/bitcoin4funsite.

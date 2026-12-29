@@ -84,6 +84,7 @@ object:
     "notes": "یادداشت عمومی آزمایشی",
     "site": {"key": "btc4.fun", "url": "https://bitposta.com/"},
     "image_url": "https://bitposta.com/static/logo.png",
+    "audio_url": "https://bitposta.com/static/birthday.mp3",
     "links": {"اینستاگرام": "https://instagram.com/b.tc4fun.ir",
               "تلگرام": "https://b_tc4fun_ir.t.me",
               "ایمیل": "mailto:09113458375@btc.fun"}
@@ -92,13 +93,13 @@ object:
 ```
 
 Shape rules: `notes` is always present in `public` and may be `null`; `site`,
-`image_url`, and `links` appear only when set. `site_key` and `site_url` are
+`image_url`, `audio_url`, and `links` appear only when set. `site_key` and `site_url` are
 published together or not at all, and the `site.url` host must match `site_key`
 (equal, or starting with `site_key + "."`). Values are seller-supplied text, not
 proof of authenticity or a balance. They are never read from the private contact
 columns, and a value that fails sanitization (control/format/bidi characters,
-non-https, userinfo or port, or — for `site_url`/`image_url` only — a host outside
-the allowlist) is dropped rather than shown. The rejection applies to the whole
+non-https, userinfo or port, or — for `site_url`/`image_url`/`audio_url` only — a host
+outside the allowlist) is dropped rather than shown. The rejection applies to the whole
 value: because Persian ZWNJ (U+200C) counts as a format character, a note or
 label containing one is dropped entirely instead of being partially cleaned.
 
@@ -109,8 +110,8 @@ as a Persian name, kept as written. Each value is one of:
 
 - an absolute `https` URL on **any** host (the seller's own profile); no port, no
   userinfo, no control/bidi/format character. A host with an underscore, e.g.
-  `b_tc4fun_ir.t.me`, is accepted. The `site_url`/`image_url` host allowlist does
-  not apply to links.
+  `b_tc4fun_ir.t.me`, is accepted. The `site_url`/`image_url`/`audio_url` host
+  allowlist does not apply to links.
 - a `mailto:` or `tel:` route;
 - a bare email such as `someone@example.com`, stored as `mailto:…`, or a bare
   phone number such as `0911 345 8375`, stored as `tel:09113458375` (spaces and
@@ -121,6 +122,15 @@ of the card. `links` is stored in the `public_links` TEXT column as JSON and is
 never derived from `contact_type`, `contact_value`, or `notes`. A client that
 reads this payload must treat `links` as optional so payloads written before the
 column existed still parse.
+
+`audio_url` is an optional mp3 URL on the same host allowlist as `image_url`.
+On the lookup page it renders an `<audio controls>` player inside the optional
+details section, which tries to start automatically; when the browser refuses
+audible autoplay without a user gesture the page shows a «پخش آهنگ» button and
+retries on the first tap or keypress. The page CSP includes
+`media-src 'self' https://bitposta.com https://btc.saeb.id.ir`. The Android app
+accepts the key and ignores it (no playback in the app); older app builds reject
+an unknown `public` key, so they fail only for a wallet that carries `audio_url`.
 
 A `429` also has `Retry-After` with the same number of seconds as `retry_after`.
 Errors contain no serial, URL, private fields, connection details, or guessed data.
@@ -142,21 +152,21 @@ The production DB path extends `database_lookup(..., by_address=True)`, selectin
 only existing public columns with a bound address:
 
 ```sql
-SELECT serial, address, public_notes, site_key, site_url, image_url, public_links
+SELECT serial, address, public_notes, site_key, site_url, image_url, audio_url, public_links
 FROM public.wallets WHERE address = %s LIMIT 1
 ```
 
-The serial lookup uses the same seven columns; the tag (`nfc_uid`) lookup keeps its
+The serial lookup uses the same eight columns; the tag (`nfc_uid`) lookup keeps its
 original two-column read and never returns public metadata. Column selection is an
 internal allowlist, not request text. Simultaneous `by_tag=True` and
 `by_address=True` are rejected before credential access. Existing read-only
 connection settings and timeouts are kept.
 
-The five added columns are nullable and only ever carry values the seller chose to
+The six added columns are nullable and only ever carry values the seller chose to
 publish; they are never populated from `contact_type`, `contact_value`, or `notes`.
-`public_notes`, `site_key`, `site_url`, and `image_url` are TEXT; `public_links` is
+`public_notes`, `site_key`, `site_url`, `image_url`, and `audio_url` are TEXT; `public_links` is
 TEXT holding a JSON object (`{"instagram":"https://…"}`) so the same schema works on
-SQLite and PostgreSQL. The read role needs `SELECT` on the five public columns only
+SQLite and PostgreSQL. The read role needs `SELECT` on the six public columns only
 — never on the private contact columns — and this module never issues `GRANT`
 itself. Creating the columns is a separate, explicit step:
 
