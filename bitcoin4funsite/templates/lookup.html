@@ -29,6 +29,12 @@
     <noscript>
       {% if wallet %}
       <section class="lookup-result" aria-label="آدرس عمومی پیدا شد">
+        {% if wallet.public and wallet.public.audio_url %}
+        <div class="public-audio-top">
+          <p class="result-label">آهنگ</p>
+          <audio class="public-audio" controls preload="auto" autoplay src="{{ wallet.public.audio_url }}"></audio>
+        </div>
+        {% endif %}
         <h2>آدرس عمومی این پاکت</h2>
         {% if wallet.balance %}
         <section class="balance-panel" aria-label="موجودی آدرس عمومی">
@@ -65,10 +71,6 @@
           {% if wallet.public.image_url %}
           <p class="result-label">تصویر</p>
           <img src="{{ wallet.public.image_url }}" alt="" width="320" height="180" loading="lazy" referrerpolicy="no-referrer">
-          {% endif %}
-          {% if wallet.public.audio_url %}
-          <p class="result-label">آهنگ</p>
-          <audio class="public-audio" controls preload="auto" autoplay src="{{ wallet.public.audio_url }}"></audio>
           {% endif %}
           {% if wallet.public.links %}
           <p class="result-label">شبکه‌های اجتماعی و راه‌های تماس</p>

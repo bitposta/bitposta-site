@@ -268,16 +268,21 @@
       section.append(element("p", "result-label", "تصویر"), img);
     }
     if (audio !== null) {
+      // The play button and player sit at the TOP of the result card: browsers
+      // block audible autoplay until the visitor interacts, so the first thing
+      // they see must be the way to start the song.
       const player = element("audio", "public-audio");
       player.controls = true;
       player.preload = "none";
       player.src = audio;
-      const play = element("button", "secondary-button public-audio-play", "پخش آهنگ");
+      const play = element("button", "button public-audio-play", "پخش آهنگ");
       play.type = "button";
       play.hidden = true;
-      section.append(element("p", "result-label", "آهنگ"), player, play);
+      const audioTop = element("div", "public-audio-top");
+      audioTop.append(play, player);
       section.audioPlayer = player;
       section.audioButton = play;
+      section.audioTop = audioTop;
     }
     if (links !== null) {
       const list = element("ul", "public-links");
@@ -455,6 +460,7 @@
     const warning = element("p", "result-warning", explorerWarning);
     const nodes = [heading, balanceSlot, addressLabel, address, copy, serialLabel, serial, figure];
     const optional = publicBlock(wallet);
+    if (optional !== null && optional.audioTop) nodes.unshift(optional.audioTop);
     if (optional !== null) nodes.push(optional);
     nodes.push(explorerLinks(wallet.address), warning);
     result.replaceChildren(...nodes);

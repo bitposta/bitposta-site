@@ -124,10 +124,11 @@ reads this payload must treat `links` as optional so payloads written before the
 column existed still parse.
 
 `audio_url` is an optional mp3 URL on the same host allowlist as `image_url`.
-On the lookup page it renders an `<audio controls>` player inside the optional
-details section, which tries to start automatically; when the browser refuses
-audible autoplay without a user gesture the page shows a «پخش آهنگ» button and
-retries on the first tap or keypress. The page CSP includes
+On the lookup page it renders an `<audio controls>` player in an audio block at
+the very top of the result card (above the heading and address), which tries to
+start automatically; when the browser refuses audible autoplay without a user
+gesture the page shows a primary-style «پخش آهنگ» button in that top block (above
+the player) and retries on the first tap or keypress anywhere on the page. The page CSP includes
 `media-src 'self' https://bitposta.com https://btc.saeb.id.ir`. The Android app
 accepts the key and ignores it (no playback in the app); older app builds reject
 an unknown `public` key, so they fail only for a wallet that carries `audio_url`.

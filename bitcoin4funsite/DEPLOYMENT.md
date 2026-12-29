@@ -362,10 +362,11 @@ The value uses the `image_url` allowlist: https only on `bitposta.com` or
 itself must live in the site `static/` directory and is served as
 `https://bitposta.com/static/<file>.mp3`; like any static asset it reaches the
 server only with a rebuilt image. The CSP header adds `media-src 'self'
-https://bitposta.com https://btc.saeb.id.ir`. The page renders `<audio controls>`
-and attempts to start it; browsers block audible autoplay without a user gesture,
-so the page falls back to a «پخش آهنگ» button and retries on the first tap or
-keypress. The Android app accepts `audio_url` in `public` and ignores it (no
+https://bitposta.com https://btc.saeb.id.ir`. The page renders an audio block at the top of the result card (above the heading)
+with the `<audio controls>` player and a primary-style «پخش آهنگ» button, and
+attempts to start it; browsers block audible autoplay without a user gesture, so
+the button is shown in that top block and playback retries on the first tap or
+keypress anywhere on the page. The Android app accepts `audio_url` in `public` and ignores it (no
 playback); builds older than that change reject it as an unknown key.
 
 Rollback of the release restores the previous `compose.override.yaml` copy; the

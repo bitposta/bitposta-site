@@ -533,6 +533,10 @@ assert.ok(player && player.src==='https://bitposta.com/static/birthday.mp3' && p
 assert.equal(player.played,1);
 const button=all().find(n=>n.tagName==='button' && n.textContent==='پخش آهنگ');
 assert.ok(button && button.hidden===false);
+const idx=node=>all().indexOf(node);
+assert.ok(idx(button) < idx(player), 'play button sits above the player');
+assert.ok(idx(button) < all().findIndex(n=>n.tagName==='h2'), 'audio block is the first thing in the result card');
+assert.ok(button.className.includes('button'));
 player.play=()=>Promise.resolve();
 await button.emit('click'); await tick();
 assert.equal(button.hidden,true);
