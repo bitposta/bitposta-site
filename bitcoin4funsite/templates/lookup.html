@@ -66,6 +66,10 @@
           <p class="result-label">تصویر</p>
           <img src="{{ wallet.public.image_url }}" alt="" width="320" height="180" loading="lazy" referrerpolicy="no-referrer">
           {% endif %}
+          {% if wallet.public.audio_url %}
+          <p class="result-label">آهنگ</p>
+          <audio class="public-audio" controls preload="auto" autoplay src="{{ wallet.public.audio_url }}"></audio>
+          {% endif %}
           {% if wallet.public.links %}
           <p class="result-label">شبکه‌های اجتماعی و راه‌های تماس</p>
           <ul class="public-links">

@@ -453,6 +453,7 @@ class Element {
   appendChild(node) { this.children.push(node); return node; }
   replaceChildren(...nodes) { this.children=[...nodes]; this.textContent=''; }
   focus() { this.focused=true; }
+  play() { this.played=(this.played||0)+1; return Promise.reject(new Error('blocked')); }
   async emit(name, extra={}) { await Promise.all((this.listeners[name] || []).map(handler => handler({preventDefault(){}, ...extra}))); }
 }
 const ids=Object.fromEntries(['lookup-form','serial','address','lookup-submit','balance-submit','lookup-status','lookup-result'].map(id=>[id,new Element()]));
@@ -520,6 +521,30 @@ assert.ok(!links.some(n=>n.href?.startsWith('javascript:')));
 await tick();assert.equal(requests.length,0);
 assert.equal(ids['lookup-result'].hidden,false);
 assert.ok(all().some(n=>n.textContent==='bc1qsyntheticpublicfixture'));
+''', initial='Serial_710587k45300', initial_state='found', initial_public=data)
+
+    def test_initial_public_audio_autoplay_attempts_and_falls_back_to_a_button(self):
+        import json
+        data = json.dumps({'audio_url': 'https://bitposta.com/static/birthday.mp3'})
+        self.run_lookup_script(r'''
+await tick();assert.equal(requests.length,0);
+const player=all().find(n=>n.tagName==='audio');
+assert.ok(player && player.src==='https://bitposta.com/static/birthday.mp3' && player.controls===true);
+assert.equal(player.played,1);
+const button=all().find(n=>n.tagName==='button' && n.textContent==='پخش آهنگ');
+assert.ok(button && button.hidden===false);
+player.play=()=>Promise.resolve();
+await button.emit('click'); await tick();
+assert.equal(button.hidden,true);
+''', initial='Serial_710587k45300', initial_state='found', initial_public=data)
+
+    def test_off_allowlist_audio_url_is_not_rendered(self):
+        import json
+        data = json.dumps({'audio_url': 'https://evil.invalid/birthday.mp3'})
+        self.run_lookup_script(r'''
+await tick();assert.equal(requests.length,0);
+assert.ok(!all().some(n=>n.tagName==='audio'));
+assert.ok(!all().some(n=>n.textContent==='آهنگ'));
 ''', initial='Serial_710587k45300', initial_state='found', initial_public=data)
 
     def test_initial_public_unicode_notes_and_labels_use_codepoint_boundaries(self):

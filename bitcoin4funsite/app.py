@@ -175,26 +175,29 @@ def _public_links(value):
 def public_payload(record):
     """Build the optional `public` dict, or None when there is nothing to show.
 
-    Shape: {"notes": str|null, "site": {"key", "url"} } plus "image_url" and
-    "links" (a key/value map) when set. site_key and site_url are published
-    together or not at all."""
+    Shape: {"notes": str|null, "site": {"key", "url"} } plus "image_url",
+    "audio_url" and "links" (a key/value map) when set. site_key and site_url
+    are published together or not at all."""
     if not isinstance(record, dict):
         return None
     notes = _public_text(record.get('public_notes'), 500)
     site_key = _public_text(record.get('site_key'), 64)
     site_url = _public_url(record.get('site_url'))
     image_url = _public_url(record.get('image_url'))
+    audio_url = _public_url(record.get('audio_url'))
     links = _public_links(record.get('public_links'))
     if site_key is not None and (SITE_KEY_RE.fullmatch(site_key) is None or site_url is None):
         site_key = site_url = None
     site = {'key': site_key, 'url': site_url} if site_key is not None else None
-    if notes is None and site is None and image_url is None and links is None:
+    if notes is None and site is None and image_url is None and audio_url is None and links is None:
         return None
     payload: dict = {'notes': notes}
     if site is not None:
         payload['site'] = site
     if image_url is not None:
         payload['image_url'] = image_url
+    if audio_url is not None:
+        payload['audio_url'] = audio_url
     if links is not None:
         payload['links'] = links
     return payload
@@ -226,13 +229,13 @@ def database_lookup(serial, *, by_tag=False, by_address=False):
             # Only the optional PUBLIC columns may be selected; private
             # contact_type/contact_value/notes are never read by the website.
             cursor.execute(f'SELECT serial, address, public_notes, site_key, site_url, image_url, '
-                           f'public_links FROM public.wallets WHERE {column} = %s LIMIT 1', (serial,))
+                           f'audio_url, public_links FROM public.wallets WHERE {column} = %s LIMIT 1', (serial,))
             row = cursor.fetchone()
     if not row:
         return None
     return {'serial': row[0], 'address': row[1], 'public_notes': row[2],
             'site_key': row[3], 'site_url': row[4], 'image_url': row[5],
-            'public_links': row[6]}
+            'audio_url': row[6], 'public_links': row[7]}
 
 
 def create_app(config=None):
@@ -354,7 +357,8 @@ def create_app(config=None):
     def security_headers(response):
         response.headers['Content-Security-Policy'] = (
             "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
-            "img-src 'self' https://bitposta.com https://btc.saeb.id.ir; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
+            "img-src 'self' https://bitposta.com https://btc.saeb.id.ir; "
+            "media-src 'self' https://bitposta.com https://btc.saeb.id.ir; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
             "form-action 'self'; object-src 'none'"
         )
         response.headers['X-Content-Type-Options'] = 'nosniff'

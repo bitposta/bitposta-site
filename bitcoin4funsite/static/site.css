@@ -109,3 +109,5 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}.quote-
 .store-qr svg{display:block;width:100%;height:auto}
 .store-name{font-size:.88rem;color:var(--muted);margin-bottom:14px!important}
 @media(max-width:700px){.store-card{max-width:none}}
+.public-audio{display:block;width:100%;max-width:320px;margin:8px 0 14px}
+.public-audio-play{min-height:44px}

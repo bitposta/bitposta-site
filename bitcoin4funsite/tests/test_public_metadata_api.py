@@ -200,6 +200,39 @@ class PublicMetadataApi(unittest.TestCase):
         self.assertEqual(set(directives['img-src'].split()), {"'self'", 'https://bitposta.com', 'https://btc.saeb.id.ir', 'https://bitposta.com'})
         self.assertNotIn('onerror=', response.text)
 
+    def test_audio_url_is_published_and_rendered_without_js(self):
+        record = {'address': ADDRESS, 'serial': SERIAL,
+                  'audio_url': 'https://bitposta.com/static/birthday.mp3'}
+        client = self.build(record)
+        response = client.get(SERIAL_PATH + '?balance=1')
+        self.assertEqual(response.json['public'], {
+            'notes': None, 'audio_url': 'https://bitposta.com/static/birthday.mp3'})
+        html = client.get('/s/' + SERIAL).text
+        self.assertIn('<audio class="public-audio" controls preload="auto" autoplay '
+                      'src="https://bitposta.com/static/birthday.mp3">', html)
+        self.assertIn('آهنگ', html)
+
+    def test_off_allowlist_audio_url_is_dropped(self):
+        for bad in ('https://evil.invalid/song.mp3', 'http://bitposta.com/song.mp3',
+                    'https://bitposta.com:8443/song.mp3', 'https://user@bitposta.com/s.mp3',
+                    'javascript:alert(1)'):
+            with self.subTest(bad=bad):
+                client = self.build({'address': ADDRESS, 'serial': SERIAL, 'audio_url': bad})
+                self.assertNotIn('public', client.get(SERIAL_PATH + '?balance=1').json)
+                self.assertNotIn('class="public-audio"', client.get('/s/' + SERIAL).text)
+
+    def test_audio_csp_matches_the_project_host_allowlist(self):
+        response = self.build(dict(address=ADDRESS, serial=SERIAL, **FULL_PUBLIC)).get('/s/' + SERIAL)
+        directives = dict(part.strip().split(' ', 1)
+                          for part in response.headers['Content-Security-Policy'].split(';')
+                          if ' ' in part.strip())
+        self.assertEqual(set(directives['media-src'].split()),
+                         {"'self'", 'https://bitposta.com', 'https://btc.saeb.id.ir'})
+
+    def test_no_js_template_omits_audio_when_empty(self):
+        client = self.build({'address': ADDRESS, 'serial': SERIAL})
+        self.assertNotIn('class="public-audio"', client.get('/s/' + SERIAL).text)
+
     def test_unicode_notes_and_labels_follow_codepoint_boundaries(self):
         for size in (251, 500, 501):
             with self.subTest(notes=size):
@@ -352,6 +385,9 @@ class PublicPayloadUnit(unittest.TestCase):
                     'http://btc4.fun/', 'javascript:alert(1)', 'https://bitposta.com/ x'):
             with self.subTest(bad=bad):
                 self.assertIsNone(module.public_payload({'image_url': bad}))
+                self.assertIsNone(module.public_payload({'audio_url': bad}))
+        self.assertEqual(module.public_payload({'audio_url': 'https://btc.saeb.id.ir/a.mp3'}),
+                         {'notes': None, 'audio_url': 'https://btc.saeb.id.ir/a.mp3'})
 
 
 class SiteJsContract(unittest.TestCase):
@@ -362,6 +398,9 @@ class SiteJsContract(unittest.TestCase):
         self.assertIn('noopener noreferrer', source)
         self.assertIn('img.hidden = true', source)
         self.assertIn('publicText(source.notes, 500)', source)
+        self.assertIn('publicUrl(source.audio_url)', source)
+        self.assertIn('startAudio(optional)', source)
+        self.assertIn('پخش آهنگ', source)
 
 
 if __name__ == '__main__':

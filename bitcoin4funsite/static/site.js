@@ -238,8 +238,9 @@
       if (key && href && /^[A-Za-z0-9._-]{1,64}$/.test(key)) site = { key, href };
     }
     const image = publicUrl(source.image_url);
+    const audio = publicUrl(source.audio_url);
     const links = publicLinks(source.links);
-    if (notes === null && site === null && image === null && links === null) return null;
+    if (notes === null && site === null && image === null && audio === null && links === null) return null;
     const section = element("section");
     section.setAttribute("aria-label", "اطلاعات اختیاری پاکت");
     if (notes !== null) {
@@ -266,6 +267,18 @@
       img.addEventListener("error", () => { img.hidden = true; });
       section.append(element("p", "result-label", "تصویر"), img);
     }
+    if (audio !== null) {
+      const player = element("audio", "public-audio");
+      player.controls = true;
+      player.preload = "none";
+      player.src = audio;
+      const play = element("button", "secondary-button public-audio-play", "پخش آهنگ");
+      play.type = "button";
+      play.hidden = true;
+      section.append(element("p", "result-label", "آهنگ"), player, play);
+      section.audioPlayer = player;
+      section.audioButton = play;
+    }
     if (links !== null) {
       const list = element("ul", "public-links");
       for (const { key, href } of links) {
@@ -285,6 +298,43 @@
     }
     section.append(element("p", "", "این اطلاعات اختیاری را فروشنده نوشته است؛ تأیید موجودی یا اصالت پاکت نیست."));
     return section;
+  }
+
+  // Browsers refuse audible playback until the visitor interacts with the page.
+  // Try the automatic start the owner asked for, keep a «پخش آهنگ» button as the
+  // fallback when the browser refuses, and retry on the first tap or keypress.
+  function startAudio(section) {
+    const player = section.audioPlayer;
+    const button = section.audioButton;
+    if (!player) return;
+    let settled = false;
+    function succeed() {
+      settled = true;
+      if (button) button.hidden = true;
+      if (typeof document.removeEventListener === "function") {
+        document.removeEventListener("pointerdown", unlock, true);
+        document.removeEventListener("keydown", unlock, true);
+      }
+    }
+    function fail() { if (button) button.hidden = false; }
+    function attempt() {
+      let started;
+      try { started = player.play(); } catch { fail(); return; }
+      if (started && typeof started.then === "function") started.then(succeed).catch(fail);
+      else succeed();
+    }
+    function unlock(event) {
+      if (settled) return;
+      if (event && event.target && typeof event.target.closest === "function" &&
+          event.target.closest("audio.public-audio, button.public-audio-play")) return;
+      attempt();
+    }
+    if (button) button.addEventListener("click", attempt);
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("pointerdown", unlock, true);
+      document.addEventListener("keydown", unlock, true);
+    }
+    attempt();
   }
 
   // Three opt-in explorer links, always derived from the address itself so a
@@ -411,6 +461,7 @@
     result.hidden = false;
     balancePanel = balanceSlot;
     showBalance(wallet);
+    if (optional !== null) startAudio(optional);
     revealResult();
   }
 
